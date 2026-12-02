@@ -13,9 +13,27 @@ your system
 | Windows 10+                       | webOS.Dev.Manager_[VERSION]_x64_en-US.msi   | Not available                                 | webOS.Dev.Manager_[VERSION]_x86_en-US.msi |
 | Windows 7/8/8.1 (Dropped support) | webOS.Dev.Manager_1.13.3_x64_en-US.msi      | Not available                                 | webOS.Dev.Manager_1.13.3_x86_en-US.msi    |
 | macOS                             | webOS.Dev.Manager_[VERSION]_universal.dmg   | webOS.Dev.Manager_[VERSION]_universal.dmg     | Not available                             |
-| Linux (Debian/Ubuntu)             | web-os-dev-manager_[VERSION]_amd64.deb      | web-os-dev-manager_[VERSION]_arm64.deb        | Not available                             |
-| Linux (Other distros)             | web-os-dev-manager_[VERSION]_amd64.AppImage | web-os-dev-manager_[VERSION]_aarch64.AppImage | Not available                             |
+| Linux (Debian/Ubuntu)             | webos-dev-manager_[VERSION]_amd64.deb       | webos-dev-manager_[VERSION]_arm64.deb         | Not available                             |
+| Linux (Other distros)             | webos-dev-manager_[VERSION]_amd64.AppImage  | webos-dev-manager_[VERSION]_aarch64.AppImage  | Not available                             |
 | Linux (Flatpak)                   | org.webosbrew.devman.flatpak                | Not available                                 | Not available                             |
+
+### AppImage updates
+
+Official AppImage builds include update metadata for tools such as
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate).
+Download the AppImage for your architecture; the matching `.AppImage.zsync`
+file is published alongside it for update tools. Stable releases and workflow
+snapshots track the latest stable release; prerelease builds track the
+latest prerelease. Updates keep the same architecture. Older AppImages without
+this metadata need a manual download first.
+
+### Scheduled Developer Mode renewal
+
+The generated renewal shell script requires `curl`, `jq`, and OpenSSH (`ssh`
+and `ssh-keygen`) on the machine that runs it. Install these with its package
+manager before scheduling the script (including on OpenWrt). The script uses
+a persistent token cache when the TV is unreachable and exits with an error
+if the request fails or the server does not report success.
 
 ## Features
 

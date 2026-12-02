@@ -1,6 +1,6 @@
 {
   "name": "dev-manager-desktop",
-  "version": "1.99.20",
+  "version": "1.99.21",
   "description": "Device Manager for webOS",
   "homepage": "https://github.com/webosbrew/dev-manager-desktop",
   "author": {
@@ -79,7 +79,7 @@
     "@angular/build": "^22.0.8",
     "@angular/cli": "22.0.8",
     "@angular/compiler-cli": "^22.0.8",
-    "@tauri-apps/cli": "2.11.4",
+    "@tauri-apps/cli": "2.12.4",
     "@types/jasmine": "5.1.9",
     "@types/karma": "6.3.9",
     "@types/lodash-es": "4.17.12",
@@ -97,6 +97,13 @@
     "karma-jasmine-html-reporter": "2.1.0",
     "typescript": "6.0.3",
     "vitest": "4.1.10"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "esbuild@0.28.1": true,
+    "fsevents@2.3.3": true,
+    "lmdb@3.5.4": true,
+    "msgpackr-extract@3.0.4": true
   },
   "browserslist": [
     "chrome >= 66",
