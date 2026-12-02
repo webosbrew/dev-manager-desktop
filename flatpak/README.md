@@ -70,5 +70,7 @@ are built by Flathub's own (offline) infrastructure. To submit:
    ```
 
    Regenerate the vendored sources from that tag's lockfiles so they match.
-4. Keep `org.webosbrew.devman.metainfo.xml` up to date — add a `<release>` entry
-   for each version so updates show changelogs in software centers.
+4. `org.webosbrew.devman.metainfo.xml` gets a `<release>` entry for each version
+   automatically: `npm version` runs `scripts/metainfo-release.mjs` and adds it
+   to the release commit. CI fails if the newest entry does not match
+   `package.json`.
