@@ -90,8 +90,14 @@ describe('AppsRepoService repository requests', () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(result).toBeInstanceOf(Error);
         expect((result as Error).message).toContain('timed out');
-        expect(cancel).toHaveBeenCalledOnce();
-        if (stage === 'body') expect(cancelBody).toHaveBeenCalled();
+        // plugin-http >= 2.10 drops its request-level abort listener once headers have
+        // arrived and cancels the response body instead.
+        if (stage === 'headers') {
+            expect(cancel).toHaveBeenCalledOnce();
+        } else {
+            expect(cancel).not.toHaveBeenCalled();
+            expect(cancelBody).toHaveBeenCalled();
+        }
         expect(vi.getTimerCount()).toBe(0);
     });
 
