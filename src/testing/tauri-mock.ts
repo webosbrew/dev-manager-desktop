@@ -63,6 +63,20 @@ export function mockBackend(handlers: CommandHandlers, platform: 'windows' | 'po
     // read synchronously off the internals object instead — `path.sep()` is one,
     // and it throws rather than rejecting, so it has to be seeded here.
     const internals = (window as any).__TAURI_INTERNALS__;
+
+    // `mockIPC` hands the handler only `(cmd, args)` and drops the invoke options.
+    // `@tauri-apps/plugin-http` >= 2.10 sends the request body as the raw payload and
+    // moves the request description into a `client-config` header (URL-encoded JSON),
+    // so surface it as `{clientConfig, body}` to keep the handler shape stable.
+    const mockedInvoke = internals.invoke;
+    internals.invoke = (cmd: string, args?: unknown, options?: {headers?: Record<string, string>}) => {
+        const encoded = options?.headers?.['client-config'];
+        if (encoded !== undefined) {
+            args = {clientConfig: JSON.parse(decodeURIComponent(encoded)), body: args};
+        }
+        return mockedInvoke(cmd, args, options);
+    };
+
     internals.plugins = {
         ...internals.plugins,
         path: {sep, delimiter: platform === 'windows' ? ';' : ':'},
