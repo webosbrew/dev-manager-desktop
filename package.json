@@ -20,7 +20,8 @@
     "icon": "node scripts/icon-generator.js",
     "test": "node scripts/ng-wrapper.js test --watch=false",
     "test:renew-script": "node --test scripts/renew-script.test.mjs",
-    "test:integration": "node scripts/ng-wrapper.js run ui:test-integration"
+    "test:integration": "node scripts/ng-wrapper.js run ui:test-integration",
+    "version": "node scripts/metainfo-release.mjs && git add flatpak/org.webosbrew.devman.metainfo.xml"
   },
   "private": true,
   "engines": {

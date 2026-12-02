@@ -76,6 +76,9 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.99.21" date="2026-10-31">
+      <url>https://github.com/webosbrew/dev-manager-desktop/releases/tag/v1.99.21</url>
+    </release>
     <release version="1.99.20" date="2026-08-19">
       <url>https://github.com/webosbrew/dev-manager-desktop/releases/tag/v1.99.20</url>
     </release>

@@ -18,6 +18,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  metainfo-version:
+    name: Metainfo release version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check metainfo release matches package.json
+        run: node scripts/metainfo-release.mjs --check
+
   build-flatpak:
     name: Build Flatpak (x86_64)
     runs-on: ubuntu-24.04
