@@ -7,7 +7,7 @@ starting point for a [Flathub](https://flathub.org/) submission
 
 | File | Purpose |
 |------|---------|
-| `org.webosbrew.devman.yml` | Flatpak manifest. Compiles the Angular frontend and Tauri/Rust backend offline inside the GNOME 50 runtime. |
+| `org.webosbrew.devman.yml` | Flatpak manifest. Compiles the Angular frontend and Tauri/Rust backend offline inside the GNOME 51 runtime. |
 | `org.webosbrew.devman.metainfo.xml` | AppStream metadata (name, description, screenshots, releases) required by Flathub. |
 | `org.webosbrew.devman.desktop` | Desktop entry installed under the Flatpak app id. |
 | `node-sources.json` | Vendored npm dependencies (generated). |
@@ -15,7 +15,7 @@ starting point for a [Flathub](https://flathub.org/) submission
 
 Flatpak/Flathub builds run with **no network access**, so every npm and cargo
 dependency is vendored up front. The Tauri app links against `webkit2gtk-4.1`,
-which ships in the GNOME 50 runtime, so no extra libraries are built.
+which ships in the GNOME 51 runtime, so no extra libraries are built.
 
 ## Regenerating the vendored sources
 
@@ -38,8 +38,8 @@ You need `flatpak` and `flatpak-builder`:
 ./scripts/build-flatpak.sh
 ```
 
-This installs the GNOME 50 runtime/SDK plus the `node24` and `rust-stable` SDK
-extensions on the Freedesktop 25.08 base, builds the app, and writes `flatpak/org.webosbrew.devman.flatpak`.
+This installs the GNOME 51 runtime/SDK plus the `node24` and `rust-stable` SDK
+extensions on the Freedesktop 26.08 base, builds the app, and writes `flatpak/org.webosbrew.devman.flatpak`.
 Install and run it with:
 
 ```bash

@@ -24,5 +24,5 @@ curl -fsSL \
   "$REPO_ROOT/Cargo.lock" -o "$OUT_DIR/cargo-sources.json"
 
 "$VENV/bin/python" -m flatpak_node_generator \
-  --node-sdk-extension org.freedesktop.Sdk.Extension.node24//25.08 npm \
+  --node-sdk-extension org.freedesktop.Sdk.Extension.node24//26.08 npm \
   "$REPO_ROOT/package-lock.json" -o "$OUT_DIR/node-sources.json"

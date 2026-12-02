@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50@sha256:1de59efef01a946d9f28f1ec3458bf6f61dcee3507d7fecdd473f8134da4ec77
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51@sha256:c9ef2bd7f2458a5c9066ad991017f3b7545f8ba6cffdac262f0785f952ff682f
       options: --privileged
 
     steps:
@@ -45,7 +45,7 @@ jobs:
           bundle: org.webosbrew.devman.flatpak
           artifact-name: flatpak-x86_64
           manifest-path: flatpak/org.webosbrew.devman.yml
-          cache-key: flatpak-gnome50-${{ hashFiles('flatpak/*.yml', 'flatpak/*-sources.json') }}
+          cache-key: flatpak-gnome51-${{ hashFiles('flatpak/*.yml', 'flatpak/*-sources.json') }}
 
   attach-release:
     if: github.event_name == 'release'
