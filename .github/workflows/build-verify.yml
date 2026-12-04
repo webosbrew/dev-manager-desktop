@@ -28,8 +28,8 @@ on:
           - 'desktop'
           - 'android'
 env:
-  ANDROID_NDK_VERSION: '26.3.11579264'
-  NODE_VERSION: '20.x'
+  ANDROID_NDK_VERSION: '28.2.13676358'
+  NODE_VERSION: '24.x'
 
 jobs:
   build-desktop:
@@ -37,16 +37,18 @@ jobs:
     runs-on: ${{ github.event.inputs.runner-type || 'ubuntu-24.04' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Required Packages
         if: ${{ runner.os == 'Linux' }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libssl-dev libayatana-appindicator3-dev \
-            librsvg2-dev libwebkit2gtk-4.1-0=2.44.0-2 libwebkit2gtk-4.1-dev=2.44.0-2 \
-            libjavascriptcoregtk-4.1-0=2.44.0-2 libjavascriptcoregtk-4.1-dev=2.44.0-2 \
-            gir1.2-javascriptcoregtk-4.1=2.44.0-2 gir1.2-webkit2-4.1=2.44.0-2
+          sudo apt-get install -y build-essential curl wget file zsync libssl-dev libayatana-appindicator3-dev \
+            librsvg2-dev libwebkit2gtk-4.1-dev jq openssh-client
+          # Match the minimum WebKitGTK used by release AppImages.
+          webkit_version="$(pkg-config --modversion webkit2gtk-4.1)"
+          echo "Building with WebKitGTK $webkit_version"
+          dpkg --compare-versions "$webkit_version" ge 2.52.6
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -55,10 +57,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           prefix-key: ${{ runner.os }}-${{ github.event.inputs.runner-type }}-rust
-          workspaces: src-tauri
+          cache-on-failure: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -66,8 +68,16 @@ jobs:
       - name: Install NPM Dependencies
         run: npm ci
 
+      - name: Test generated renewal script
+        if: runner.os == 'Linux'
+        run: npm run test:renew-script
+
+      - name: Test frontend
+        if: runner.os == 'Linux'
+        run: npm test
+
       - name: Setup JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         if: github.event.inputs.build-for == 'android'
         with:
           java-version: '17'
@@ -75,7 +85,7 @@ jobs:
 
       - name: Setup Android SDK
         if: github.event.inputs.build-for == 'android'
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
         with:
           packages: "build-tools;34.0.0 ndk;${{ env.ANDROID_NDK_VERSION }} platforms;android-34"
 
@@ -87,15 +97,32 @@ jobs:
         env:
           NDK_HOME: "${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}"
 
+      - name: Configure AppImage updates
+        if: runner.os == 'Linux'
+        run: |
+          python3 scripts/appimage-update.test.py
+          update_info=$(sh scripts/appimage-update-info.sh)
+          echo "LDAI_UPDATE_INFORMATION=$update_info" >> "$GITHUB_ENV"
+
       - name: Build for Desktop
         run: npm run build -- --features=vendored-openssl
+
+      - name: Verify AppImage updates
+        if: runner.os == 'Linux'
+        run: |
+          sh scripts/appimage-zsync.sh target/*/bundle/appimage/*.AppImage
+          python3 scripts/verify-appimage-update.py target/*/bundle/appimage/*.AppImage
+
+      - name: Verify macOS signature
+        if: runner.os == 'macOS'
+        run: sh scripts/verify-macos-signature.sh target/release/bundle/macos/*.app
 
   build-android:
     if: ${{ !github.event.inputs.build-for || github.event.inputs.build-for == 'android' }}
     runs-on: ${{ github.event.inputs.runner-type || 'ubuntu-24.04' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -104,10 +131,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           prefix-key: ${{ runner.os }}-${{ github.event.inputs.runner-type }}-rust
-          workspaces: src-tauri
+          cache-on-failure: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -116,13 +143,13 @@ jobs:
         run: npm ci
 
       - name: Setup JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
         with:
           packages: "build-tools;34.0.0 ndk;${{ env.ANDROID_NDK_VERSION }} platforms;android-33"
 
@@ -145,7 +172,7 @@ jobs:
           bundler-cache: 'true'
 
       - name: Build for Android
-        uses: maierj/fastlane-action@v3.1.0
+        uses: maierj/fastlane-action@v3.2.0
         with:
           lane: build
         env:

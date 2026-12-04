@@ -12,7 +12,7 @@ env:
   SENTRY_ORG: webosbrew
   SENTRY_PROJECT: dev-manager-desktop-ui
   SENTRY_ENVIRONMENT: "${{ github.event_name == 'release' && 'release' || 'development' }}"
-  ANDROID_NDK_VERSION: '26.3.11579264'
+  ANDROID_NDK_VERSION: '28.2.13676358'
   ANDROID_BUILD_TOOLS_VERSION: '34.0.0'
 
 jobs:
@@ -20,20 +20,20 @@ jobs:
     name: Create Sentry Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20.x
+          node-version: 24.x
 
       - name: Extract Version
         id: pkg-version
-        uses: saionaro/extract-package-version@v1.3.0
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
 
       - name: Generate Sentry Release Name
         id: release-info
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             if (process.env.SENTRY_ENVIRONMENT !== 'release') {
@@ -78,22 +78,32 @@ jobs:
     needs: sentry-create-release
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Required Packages (Linux)
         if: startsWith(matrix.target, 'linux')
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libssl-dev libayatana-appindicator3-dev \
-            librsvg2-dev libwebkit2gtk-4.1-0=2.44.0-2 libwebkit2gtk-4.1-dev=2.44.0-2 \
-            libjavascriptcoregtk-4.1-0=2.44.0-2 libjavascriptcoregtk-4.1-dev=2.44.0-2 \
-            gir1.2-javascriptcoregtk-4.1=2.44.0-2 gir1.2-webkit2-4.1=2.44.0-2 xdg-utils
+          sudo apt-get install -y build-essential curl wget file zsync libssl-dev libayatana-appindicator3-dev \
+            librsvg2-dev libwebkit2gtk-4.1-dev xdg-utils
+          # The AppImage bundles WebKitGTK; reject the old 2.44 build on both architectures.
+          webkit_version="$(pkg-config --modversion webkit2gtk-4.1)"
+          echo "Building with WebKitGTK $webkit_version"
+          dpkg --compare-versions "$webkit_version" ge 2.52.6
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # One cache per matrix target. The Windows job builds two triples into the
+      # same directory, so both share its entry.
+      - name: Cache Rust Project
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          cache-on-failure: true
+
       - name: Setup JDK (Android)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         if: startsWith(matrix.target, 'android')
         with:
           java-version: '17'
@@ -101,7 +111,7 @@ jobs:
 
       - name: Setup Android SDK
         if: startsWith(matrix.target, 'android')
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
         with:
           packages: "build-tools;${{ env.ANDROID_BUILD_TOOLS_VERSION}} ndk;${{ env.ANDROID_NDK_VERSION }} platforms;android-34"
 
@@ -115,13 +125,13 @@ jobs:
           NDK_HOME: "${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20.x
+          node-version: 24.x
           cache: 'npm'
 
       - name: Write Version
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const release = "${{ needs.sentry-create-release.outputs.release }}".trim();
@@ -144,9 +154,34 @@ jobs:
           npm run build -- --features=vendored-openssl --target x86_64-pc-windows-msvc ${{ env.TAURI_BUILD_FLAGS }}
           npm run build -- --features=vendored-openssl --target i686-pc-windows-msvc ${{ env.TAURI_BUILD_FLAGS }}
 
+      - name: Configure AppImage updates
+        if: startsWith(matrix.target, 'linux')
+        env:
+          UPDATE_CHANNEL: ${{ github.event_name == 'release' && github.event.release.prerelease && 'latest-pre' || 'latest' }}
+        run: |
+          python3 scripts/appimage-update.test.py
+          update_info=$(sh scripts/appimage-update-info.sh "$(uname -m)" "$UPDATE_CHANNEL")
+          echo "LDAI_UPDATE_INFORMATION=$update_info" >> "$GITHUB_ENV"
+
       - name: Build the app (Linux)
         if: startsWith(matrix.target, 'linux')
         run: npm run build -- --features=vendored-openssl ${{ env.TAURI_BUILD_FLAGS }}
+
+      - name: Verify AppImage updates
+        if: startsWith(matrix.target, 'linux')
+        env:
+          UPDATE_CHANNEL: ${{ github.event_name == 'release' && github.event.release.prerelease && 'latest-pre' || 'latest' }}
+        run: |
+          sh scripts/appimage-zsync.sh target/*/bundle/appimage/*.AppImage
+          python3 scripts/verify-appimage-update.py --channel "$UPDATE_CHANNEL" target/*/bundle/appimage/*.AppImage
+
+      - name: Verify AppImage packaging
+        if: startsWith(matrix.target, 'linux')
+        # A bundled libwayland-client breaks the host's Mesa EGL ICD under
+        # Wayland (EGL_BAD_PARAMETER abort, see issue #369); the host must
+        # supply it. Fails the release if a bundler change re-introduces it.
+        run: |
+          python3 scripts/verify-appimage-packaging.py target/*/bundle/appimage/*.AppImage
 
       - name: Build the app (macOS)
         if: startsWith(matrix.target, 'macos')
@@ -155,6 +190,10 @@ jobs:
           npm run build -- --features=vendored-openssl --target universal-apple-darwin ${{ env.TAURI_BUILD_FLAGS }}
         env:
           CI: true
+
+      - name: Verify macOS signature
+        if: startsWith(matrix.target, 'macos')
+        run: sh scripts/verify-macos-signature.sh target/universal-apple-darwin/release/bundle/macos/*.app
 
       - name: Tauri init (Android)
         if: startsWith(matrix.target, 'android')
@@ -175,7 +214,7 @@ jobs:
 
       - name: Build the app (Android)
         if: startsWith(matrix.target, 'android')
-        uses: maierj/fastlane-action@v3.1.0
+        uses: maierj/fastlane-action@v3.2.0
         with:
           lane: deploy
           verbose: ${{ runner.debug }}
@@ -191,17 +230,8 @@ jobs:
         run: npx --yes @sentry/cli sourcemaps upload -r ${{ needs.sentry-create-release.outputs.release }} dist
 
       - name: Glob Build Artifacts
-        uses: tj-actions/glob@v22
         id: glob
-        with:
-          separator: "\n"
-          read-gitignore: false
-          files: |
-            target/**/bundle/deb/*.deb
-            target/**/bundle/rpm/*.rpm
-            target/**/bundle/appimage/*.AppImage
-            target/**/bundle/msi/*.msi
-            target/**/bundle/dmg/*.dmg
+        run: node scripts/list-release-artifacts.js
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
@@ -224,7 +254,7 @@ jobs:
 
       - name: Request APK Release
         if: ${{ startsWith(matrix.target, 'android') && github.event_name == 'release' }}
-        uses: peter-evans/repository-dispatch@v3
+        uses: peter-evans/repository-dispatch@v4.0.1
         with:
           event-type: release-apk
 
@@ -233,7 +263,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [ sentry-create-release, release ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: getsentry/action-release@v1
         if: ${{ env.SENTRY_AUTH_TOKEN }}

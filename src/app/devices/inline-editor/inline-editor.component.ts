@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, Output} from '@angular/core';
+import {Component, EventEmitter, Input, Output, ChangeDetectionStrategy} from '@angular/core';
 import {AppPrivKeyName, Device, NewDevice, NewDeviceAuthentication} from "../../types";
 import {
     DeviceEditorComponent,
@@ -8,11 +8,11 @@ import {
 
 @Component({
     selector: 'app-device-inline-editor',
-    standalone: true,
     templateUrl: './inline-editor.component.html',
     imports: [
         DeviceEditorComponent
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './inline-editor.component.scss'
 })
 export class InlineEditorComponent {
@@ -31,7 +31,7 @@ export class InlineEditorComponent {
     get deviceAuth(): SetupAuthInfoUnion {
         if (this.device.password) {
             return {type: NewDeviceAuthentication.Password, value: this.device.password};
-        } else if (this.device.username === 'prisoner') {
+        } else if (this.device.username === 'prisoner' && this.device.privateKey) {
             return {
                 type: NewDeviceAuthentication.DevKey,
                 value: this.device.passphrase!
@@ -41,11 +41,13 @@ export class InlineEditorComponent {
                 type: NewDeviceAuthentication.AppKey,
                 value: null,
             };
-        } else {
+        } else if (this.device.privateKey) {
             return {
                 type: NewDeviceAuthentication.LocalKey,
-                value: new OpenSshLocalKeyValue(this.device.privateKey!.openSsh, this.device.passphrase),
+                value: new OpenSshLocalKeyValue(this.device.privateKey.openSsh, this.device.passphrase),
             }
+        } else {
+            return {type: NewDeviceAuthentication.None, value: null};
         }
     }
 

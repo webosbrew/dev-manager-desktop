@@ -1,4 +1,4 @@
-import {Component, Input, OnInit} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators} from '@angular/forms';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {DeviceManagerService} from '../../core/services';
@@ -19,12 +19,13 @@ import {SshAuthValueDirective} from "./ssh-auth-value.directive";
 import * as path from '@tauri-apps/api/path';
 import * as os from '@tauri-apps/plugin-os';
 import {LocalFileService} from "../../core/services/local-file.service";
+import {deviceAddressValidator} from "./device-address.validator";
 
 @Component({
     selector: 'app-device-editor',
     templateUrl: './device-editor.component.html',
     styleUrls: ['./device-editor.component.scss'],
-    standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
         ReactiveFormsModule,
         SshAuthValueDirective,
@@ -79,7 +80,7 @@ export class DeviceEditorComponent implements OnInit {
                 nonNullable: true,
                 validators: [
                     Validators.required,
-                    Validators.pattern(/^(\d|[1-9]\d|1\d\d|2([0-4]\d|5[0-5]))\.(\d|[1-9]\d|1\d\d|2([0-4]\d|5[0-5]))\.(\d|[1-9]\d|1\d\d|2([0-4]\d|5[0-5]))\.(\d|[1-9]\d|1\d\d|2([0-4]\d|5[0-5]))$/)
+                    deviceAddressValidator
                 ]
             }),
             port: new FormControl<number | null>(this.port ?? null, {
@@ -213,6 +214,8 @@ export class DeviceEditorComponent implements OnInit {
             username: value.sshUsername,
         };
         switch (value.sshAuth.type) {
+            case NewDeviceAuthentication.None:
+                return base;
             case NewDeviceAuthentication.Password: {
                 return {
                     ...base,
@@ -262,6 +265,8 @@ export class DeviceEditorComponent implements OnInit {
 
     private async validateAuthInfo(auth: SetupAuthInfoUnion): Promise<null | ValidationErrors> {
         switch (auth.type) {
+            case NewDeviceAuthentication.None:
+                return null;
             case NewDeviceAuthentication.Password:
                 return auth.value ? null : {PasswordRequired: true};
             case NewDeviceAuthentication.LocalKey:
@@ -389,6 +394,11 @@ export interface SetupAuthInfoPassword extends SetupAuthInfoBase {
     value: string;
 }
 
+export interface SetupAuthInfoNone extends SetupAuthInfoBase {
+    type: NewDeviceAuthentication.None;
+    value: null;
+}
+
 export interface SetupAuthInfoLocalKey extends SetupAuthInfoBase {
     type: NewDeviceAuthentication.LocalKey;
     value: LocalKeyValue;
@@ -405,7 +415,8 @@ export interface SetupAuthInfoDevMode extends SetupAuthInfoBase {
 }
 
 export type SetupAuthInfoUnion =
-    SetupAuthInfoPassword
+    SetupAuthInfoNone
+    | SetupAuthInfoPassword
     | SetupAuthInfoLocalKey
     | SetupAuthInfoAppKey
     | SetupAuthInfoDevMode;
