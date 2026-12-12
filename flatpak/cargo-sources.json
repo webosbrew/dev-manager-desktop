@@ -2,9 +2,9 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://codeload.github.com/webosbrew/ares-cli-rs/tar.gz/1134f40c292cf1edc0079fb7e01a6453e6b71d17",
-        "sha256": "7340ef2e3c0518a9910a2f3d282a006e1ec9a69e4dffd66e3c5952a88f25f148",
-        "dest": "flatpak-cargo/git/ares-cli-rs-1134f40"
+        "url": "https://codeload.github.com/webosbrew/ares-cli-rs/tar.gz/ccf6f3cdda4e0337da3fa293cc46e60dacf7f71a",
+        "sha256": "165691ea8022edb801ef8ffac5cacaf8640494855d170cad98ee106f89eb2c9a",
+        "dest": "flatpak-cargo/git/ares-cli-rs-ccf6f3c"
     },
     {
         "type": "archive",
@@ -107,12 +107,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/ares-cli-rs-1134f40/common/connection\" \"cargo/vendor/ares-connection-lib\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/ares-cli-rs-ccf6f3c/common/connection\" \"cargo/vendor/ares-connection-lib\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"ares-connection-lib\"\nversion = \"0.7.1\"\nedition = \"2024\"\nauthors = [\"Mariotaku <git@mariotaku.me>\"]\nlicense = \"Apache-2.0\"\nreadme = \"README.md\"\nrepository = \"https://github.com/webosbrew/ares-cli-rs\"\ndescription = \"Device connection and file transfer shared by the ares-cli-rs tools\"\n\n[lib]\nname = \"ares_connection_lib\"\n\n[lints.clippy]\nupper_case_acronyms = \"allow\"\n\n[lints.clippy.pedantic]\nlevel = \"warn\"\npriority = -1\n\n[dependencies]\nserde_json = \"1.0.132\"\nlibssh-rs = \"0.3.8\"\nhttparse = \"1.10.1\"\nsnailquote = \"0.3.1\"\npath-slash = \"0.2.1\"\n\n[dependencies.ares-device-lib]\npath = \"common/device\"\nversion = \"0.7.1\"\n\n[dependencies.serde]\nfeatures = [\"derive\", \"derive\"]\nversion = \"1.0.214\"\n\n[dependencies.socket2]\nversion = \"0.5.7\"\nfeatures = [\"all\"]\n\n[dev-dependencies]\nhttptest = \"0.16.3\"\n\n[features]\ndefault = [\"vendored\"]\nvendored = [\"dep:libssh-rs-sys\"]\n\n[target.\"cfg(any(target_os=\\\"windows\\\", target_os=\\\"macos\\\"))\".dependencies.libssh-rs-sys]\nfeatures = [\"vendored\", \"vendored-openssl\"]\noptional = true\nversion = \"0.2.8\"\ndefault-features = false\n\n[target.\"cfg(not(any(target_os=\\\"windows\\\", target_os=\\\"macos\\\")))\".dependencies.libssh-rs-sys]\noptional = true\nversion = \"0.2.8\"\ndefault-features = false\n",
+        "contents": "[package]\nname = \"ares-connection-lib\"\nversion = \"0.7.2\"\nedition = \"2024\"\nauthors = [\"Mariotaku <git@mariotaku.me>\"]\nlicense = \"Apache-2.0\"\nreadme = \"README.md\"\nrepository = \"https://github.com/webosbrew/ares-cli-rs\"\ndescription = \"Device connection and file transfer shared by the ares-cli-rs tools\"\n\n[lib]\nname = \"ares_connection_lib\"\n\n[lints.clippy]\nupper_case_acronyms = \"allow\"\n\n[lints.clippy.pedantic]\nlevel = \"warn\"\npriority = -1\n\n[dependencies]\nserde_json = \"1.0.132\"\nlibssh-rs = \"0.3.8\"\nhttparse = \"1.10.1\"\nsnailquote = \"0.3.1\"\npath-slash = \"0.2.1\"\n\n[dependencies.ares-device-lib]\npath = \"common/device\"\nversion = \"0.7.2\"\n\n[dependencies.serde]\nfeatures = [\"derive\", \"derive\"]\nversion = \"1.0.214\"\n\n[dependencies.socket2]\nversion = \"0.5.7\"\nfeatures = [\"all\"]\n\n[dev-dependencies]\nhttptest = \"0.16.3\"\n\n[features]\ndefault = [\"vendored\"]\nvendored = [\"dep:libssh-rs-sys\"]\n\n[target.\"cfg(any(target_os=\\\"windows\\\", target_os=\\\"macos\\\"))\".dependencies.libssh-rs-sys]\nfeatures = [\"vendored\", \"vendored-openssl\"]\noptional = true\nversion = \"0.2.8\"\ndefault-features = false\n\n[target.\"cfg(not(any(target_os=\\\"windows\\\", target_os=\\\"macos\\\")))\".dependencies.libssh-rs-sys]\noptional = true\nversion = \"0.2.8\"\ndefault-features = false\n",
         "dest": "cargo/vendor/ares-connection-lib",
         "dest-filename": "Cargo.toml"
     },
@@ -125,12 +125,12 @@
     {
         "type": "shell",
         "commands": [
-            "cp -r --reflink=auto \"flatpak-cargo/git/ares-cli-rs-1134f40/common/device\" \"cargo/vendor/ares-device-lib\""
+            "cp -r --reflink=auto \"flatpak-cargo/git/ares-cli-rs-ccf6f3c/common/device\" \"cargo/vendor/ares-device-lib\""
         ]
     },
     {
         "type": "inline",
-        "contents": "[package]\nname = \"ares-device-lib\"\nversion = \"0.7.1\"\nedition = \"2024\"\nauthors = [\"Mariotaku <git@mariotaku.me>\"]\nlicense = \"Apache-2.0\"\nreadme = \"README.md\"\nrepository = \"https://github.com/webosbrew/ares-cli-rs\"\ndescription = \"Device list and SSH key handling shared by the ares-cli-rs tools\"\n\n[lib]\nname = \"ares_device_lib\"\n\n[lints.clippy]\nupper_case_acronyms = \"allow\"\n\n[lints.clippy.pedantic]\nlevel = \"warn\"\npriority = -1\n\n[dependencies]\nserde_json = \"1.0.132\"\nlog = \"0.4.29\"\npathdiff = \"0.2.3\"\n\n[dependencies.serde]\nfeatures = [\"derive\", \"derive\"]\nversion = \"1.0.214\"\n\n[features]\npicker = []\n",
+        "contents": "[package]\nname = \"ares-device-lib\"\nversion = \"0.7.2\"\nedition = \"2024\"\nauthors = [\"Mariotaku <git@mariotaku.me>\"]\nlicense = \"Apache-2.0\"\nreadme = \"README.md\"\nrepository = \"https://github.com/webosbrew/ares-cli-rs\"\ndescription = \"Device list and SSH key handling shared by the ares-cli-rs tools\"\n\n[lib]\nname = \"ares_device_lib\"\n\n[lints.clippy]\nupper_case_acronyms = \"allow\"\n\n[lints.clippy.pedantic]\nlevel = \"warn\"\npriority = -1\n\n[dependencies]\nserde_json = \"1.0.132\"\nlog = \"0.4.29\"\npathdiff = \"0.2.3\"\n\n[dependencies.serde]\nfeatures = [\"derive\", \"derive\"]\nversion = \"1.0.214\"\n\n[features]\npicker = []\n",
         "dest": "cargo/vendor/ares-device-lib",
         "dest-filename": "Cargo.toml"
     },
@@ -7622,7 +7622,7 @@
     },
     {
         "type": "inline",
-        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/webosbrew/ares-cli-rs\"]\ngit = \"https://github.com/webosbrew/ares-cli-rs\"\nreplace-with = \"vendored-sources\"\ntag = \"v0.7.1\"\n\n[source.\"https://github.com/mariotaku/r2d2\"]\ngit = \"https://github.com/mariotaku/r2d2\"\nreplace-with = \"vendored-sources\"\nrev = \"aaa2a2b\"\n",
+        "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.\"https://github.com/webosbrew/ares-cli-rs\"]\ngit = \"https://github.com/webosbrew/ares-cli-rs\"\nreplace-with = \"vendored-sources\"\ntag = \"v0.7.2\"\n\n[source.\"https://github.com/mariotaku/r2d2\"]\ngit = \"https://github.com/mariotaku/r2d2\"\nreplace-with = \"vendored-sources\"\nrev = \"aaa2a2b\"\n",
         "dest": "cargo",
         "dest-filename": "config"
     }
