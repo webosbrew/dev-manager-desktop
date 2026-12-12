@@ -1,6 +1,13 @@
 # Android changelog
 
-## 1.99.21 · Android test builds
+## 1.99.21 · Android test 2
+
+- Use natural TV names with spaces, numbers, punctuation, non-English characters and emoji.
+- Trim accidental spaces at the beginning and end, and check for blank and duplicate names.
+- Escape special characters in renewal script filenames without changing the saved TV name.
+- Install over the previous Android test build to keep saved devices.
+
+## 1.99.21 · Android test 1
 
 - Edit and rename saved TVs, test a connection separately, and keep the saved Developer Mode key for offline edits.
 - Reject duplicate names and show validation, SSH key import and save errors.

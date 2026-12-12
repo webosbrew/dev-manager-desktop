@@ -7,7 +7,7 @@
       @if (nameErrors) {
         @if (android) {
           <div class="invalid-feedback d-block">{{ nameErrors['nameExists'] ? 'Device name already in use.' :
-            nameErrors['listFailed'] ? 'Cannot check saved devices. Try again.' : 'Start with a letter or underscore. Use letters, numbers, #, - or _.' }}</div>
+            nameErrors['listFailed'] ? 'Cannot check saved devices. Try again.' : 'Enter a device name.' }}</div>
         } @else if (nameErrors['nameExists']) {
           <div class="invalid-feedback">
             Device with this name already exists

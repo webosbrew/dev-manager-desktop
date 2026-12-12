@@ -7,6 +7,7 @@ import {DeviceManagerService} from './core/services';
 import {DeviceEditorComponent} from './add-device/device-editor/device-editor.component';
 import {InlineEditorComponent} from './devices/inline-editor/inline-editor.component';
 import {FileSessionImpl} from './core/services/file.session';
+import {RenewScriptComponent} from './info/renew-script/renew-script.component';
 import {DevicesComponent} from './devices/devices.component';
 import {FilesComponent} from './files/files.component';
 import {FilesTableComponent} from './files/files-table/files-table.component';
@@ -54,7 +55,7 @@ describe('Android', () => {
         root.querySelector<HTMLButtonElement>('.list-group-item')!.click();
         fixture.detectChanges();
         const name = root.querySelector<HTMLInputElement>('#deviceName')!;
-        name.value = 'new_tv';
+        name.value = "  55-inch LG / John's TV 📺  ";
         name.dispatchEvent(new Event('input'));
         const save = root.querySelector<HTMLButtonElement>('fieldset .btn-primary')!;
         await vi.waitFor(() => {
@@ -64,7 +65,7 @@ describe('Android', () => {
         save.click();
         await vi.waitFor(() => {
             fixture.detectChanges();
-            expect(root.querySelector('.list-group-item')?.textContent).toContain('new_tv');
+            expect(root.querySelector('.list-group-item')?.textContent).toContain("55-inch LG / John's TV 📺");
         });
         expect(root.querySelector('#deviceName')).toBeNull();
     });
@@ -86,6 +87,23 @@ describe('Android', () => {
         await vi.waitFor(() => expect(editor.valid).toBe(true));
         editor.formGroup.controls.description.setValue('Kitchen');
         expect(await editor.submit()).toMatchObject({description: 'Kitchen', privateKey: tv.privateKey});
+    });
+
+    it('keeps punctuation in display names out of exported script paths', () => {
+        const device = {...tv, name: "55 / John's TV"};
+        const component = new RenewScriptComponent({} as never, {} as never, device, {});
+        expect(component.scriptName).toBe('55 %2f John%27s TV');
+        expect(device.name).toBe("55 / John's TV");
+    });
+
+    it('rejects a blank name and checks duplicates after trimming', async () => {
+        const fixture = TestBed.createComponent(DeviceEditorComponent);
+        fixture.detectChanges();
+        const name = fixture.componentInstance.formGroup.controls.name;
+        name.setValue('   ');
+        expect(name.hasError('required')).toBe(true);
+        name.setValue(' tv ');
+        await vi.waitFor(() => expect(name.hasError('nameExists')).toBe(true));
     });
 
     it('rejects a second device with the wizard default name', async () => {

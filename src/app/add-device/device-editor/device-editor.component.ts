@@ -82,7 +82,9 @@ export class DeviceEditorComponent implements OnInit {
                 nonNullable: true,
                 validators: [
                     Validators.required,
-                    Validators.pattern(this.android ? /^[_a-zA-Z][a-zA-Z0-9#_-]*$/ : /^[_a-zA-Z][a-zA-Z0-9#_-]*/),
+                    this.android
+                        ? (control) => control.value.trim() ? null : {required: true}
+                        : Validators.pattern(/^[_a-zA-Z][a-zA-Z0-9#_-]*/),
                 ],
                 asyncValidators: (control) => this.validateDeviceName(control.value)
             }),
@@ -225,7 +227,7 @@ export class DeviceEditorComponent implements OnInit {
         const base: NewDeviceBase = {
             new: true,
             profile: 'ose',
-            name: value.name,
+            name: this.android ? value.name.trim() : value.name,
             description: value.description,
             port: value.port!,
             host: value.address,
@@ -276,6 +278,7 @@ export class DeviceEditorComponent implements OnInit {
     }
 
     private validateDeviceName(name: string): Observable<null | ValidationErrors> {
+        if (this.android) name = name.trim();
         if (!name) {
             return of(null);
         }
