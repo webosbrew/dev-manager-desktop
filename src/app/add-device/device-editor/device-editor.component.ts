@@ -77,6 +77,10 @@ export class DeviceEditorComponent implements OnInit {
     }
 
     ngOnInit(): void {
+        const defaultPassword = 'alpine';
+        const auth = this.auth ?? (this.android && !this.existing
+            ? {type: NewDeviceAuthentication.Password, value: defaultPassword}
+            : undefined);
         this.formGroup = new FormGroup<SetupInfoFormControls>({
             name: new FormControl<string>(this.name || '', {
                 nonNullable: true,
@@ -116,10 +120,10 @@ export class DeviceEditorComponent implements OnInit {
                 ]
             }),
             sshAuth: new FormGroup<SetupAuthInfoFormControls>({
-                type: new FormControl<NewDeviceAuthentication>(this.auth?.type ?? NewDeviceAuthentication.LocalKey, {
+                type: new FormControl<NewDeviceAuthentication>(auth?.type ?? NewDeviceAuthentication.LocalKey, {
                     nonNullable: true
                 }),
-                value: new FormControl<SetupAuthInfoUnion['value']>(this.auth?.value ?? null),
+                value: new FormControl<SetupAuthInfoUnion['value']>(auth?.value ?? null),
             }, {
                 asyncValidators: (c) => this.android
                     ? this.validateAuthInfo(c.getRawValue()).catch(() => ({IO: true}))
@@ -135,8 +139,15 @@ export class DeviceEditorComponent implements OnInit {
         if (this.authDisabled) {
             this.formGroup.controls.sshAuth.controls.type.disable();
         }
-        this.formGroup.controls.sshAuth.controls.type.valueChanges.subscribe(() => {
-            this.formGroup.controls.sshAuth.controls.value.reset(undefined);
+        const controls = this.formGroup.controls.sshAuth.controls;
+        let previousType = controls.type.value;
+        let password = defaultPassword;
+        controls.type.valueChanges.subscribe(type => {
+            if (this.android && previousType === NewDeviceAuthentication.Password) {
+                password = String(controls.value.value ?? '');
+            }
+            previousType = type;
+            controls.value.reset(this.android && type === NewDeviceAuthentication.Password ? password : undefined);
         });
     }
 

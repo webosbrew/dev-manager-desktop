@@ -1,5 +1,13 @@
 # Android changelog
 
+## 1.99.21 · Android test 3
+
+- Start new rooted and manual SSH connections with the editable password `alpine`.
+- Show the SSH password in plain text and keep custom passwords when switching authentication methods.
+- Keep saved passwords and Developer Mode authentication unchanged.
+- Use natural TV names with spaces, numbers, punctuation, non-English characters and emoji.
+- Install over earlier Android test builds to keep saved devices.
+
 ## 1.99.21 · Android test 2
 
 - Use natural TV names with spaces, numbers, punctuation, non-English characters and emoji.

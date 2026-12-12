@@ -56,7 +56,10 @@
       <div class="input-group auth-input" [formGroup]="formGroup.controls.sshAuth">
         @let authType = formGroup.controls.sshAuth.controls.type.getRawValue();
         @if (authType !== 'none') {
-          <input type="text" class="form-control" id="authValue" formControlName="value" [appSshAuthValue]="authType"
+          @if (android && authType === 'password') {
+            <label class="input-group-text" for="authValue">SSH password</label>
+          }
+          <input type="text" class="form-control" id="authValue" autocapitalize="off" autocorrect="off" spellcheck="false" formControlName="value" [appSshAuthValue]="authType"
                  autocomplete="off">
           @if (authType === 'localKey') {
             <button type="button" class="btn btn-outline-secondary" (click)="chooseSshPrivKey()"

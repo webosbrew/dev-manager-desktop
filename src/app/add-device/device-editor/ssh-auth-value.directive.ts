@@ -41,7 +41,7 @@ export class SshAuthValueDirective {
             case NewDeviceAuthentication.DevKey:
                 return isAndroid() ? 'password' : 'text';
             case NewDeviceAuthentication.Password:
-                return 'password';
+                return isAndroid() ? 'text' : 'password';
             default:
                 return 'text';
         }

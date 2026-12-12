@@ -79,6 +79,36 @@ describe('Android', () => {
         expect(put).toHaveBeenCalledWith(tv, '/tmp/notes.txt', source, expect.any(Function));
     });
 
+    it('prefills a visible editable SSH password and preserves edits when switching methods', () => {
+        const fixture = TestBed.createComponent(DeviceEditorComponent);
+        fixture.componentRef.setInput('username', 'root');
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const password = root.querySelector<HTMLInputElement>('#authValue')!;
+        const method = root.querySelector<HTMLSelectElement>('#authMethod')!;
+        expect(method.value).toBe('password');
+        expect(method.disabled).toBe(false);
+        expect(password.type).toBe('text');
+        expect(password.value).toBe('alpine');
+        password.value = 'custom';
+        password.dispatchEvent(new Event('input'));
+        for (const type of ['none', 'password']) {
+            method.value = type;
+            method.dispatchEvent(new Event('change'));
+            fixture.detectChanges();
+        }
+        expect(root.querySelector<HTMLInputElement>('#authValue')!.value).toBe('custom');
+    });
+
+    it('keeps the existing visible password when editing a saved TV', () => {
+        const fixture = TestBed.createComponent(InlineEditorComponent);
+        fixture.componentRef.setInput('device', {...tv, username: 'root', privateKey: undefined, password: 'saved'});
+        fixture.detectChanges();
+        const field: HTMLInputElement = fixture.nativeElement.querySelector('#authValue');
+        expect(field.type).toBe('text');
+        expect(field.value).toBe('saved');
+    });
+
     it('saves an offline description edit without fetching a new key', async () => {
         const fixture = TestBed.createComponent(InlineEditorComponent);
         fixture.componentRef.setInput('device', tv);
