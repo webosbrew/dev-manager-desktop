@@ -29,15 +29,21 @@ impl DeviceConnectionPool {
         match self.inner.get() {
             Ok(c) => {
                 c.reset_last_ok();
+                *self.last_error.lock().unwrap() = None;
                 Ok(c)
             }
             Err(e) => {
-                return Err(self.last_error.lock().unwrap().take().unwrap_or_else(|| {
-                    Error::Message {
-                        message: format!("Unknown error getting connection from pool: {e:?}"),
-                        unhandled: true,
-                    }
-                }));
+                // Clone rather than take: when several calls wait on the pool
+                // at once, each of them should see the real connection error,
+                // not only the first one.
+                let last_error = self.last_error.lock().unwrap().clone();
+                // r2d2 only fails `get` after timing out while waiting for a
+                // connection, so with no recorded connection error, that's a
+                // timeout.
+                Err(last_error.unwrap_or_else(|| {
+                    log::debug!("Timed out getting connection from pool: {e:?}");
+                    Error::Timeout
+                }))
             }
         }
     }

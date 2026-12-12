@@ -1,11 +1,14 @@
+import {afterEach, vi} from 'vitest';
 import {InfoComponent} from "./info.component";
 import {APP_ID_HBCHANNEL} from "../shared/constants";
 import {MessageDialogComponent} from "../shared/components/message-dialog/message-dialog.component";
 
 describe('InfoComponent', () => {
+    afterEach(() => vi.restoreAllMocks());
+
     function setup() {
         const appManager = {
-            launch: jasmine.createSpy('launch').and.resolveTo(undefined),
+            launch: vi.fn().mockResolvedValue(undefined),
         };
         const component = new InfoComponent(
             {} as any,
@@ -38,7 +41,7 @@ describe('InfoComponent', () => {
 
     it('shows error and does not launch when URL is invalid', async () => {
         const {component, appManager} = setup();
-        const dialogSpy = spyOn(MessageDialogComponent, 'open');
+        const dialogSpy = vi.spyOn(MessageDialogComponent, 'open').mockReturnValue({} as any);
         component.homebrewCustomRepoUrl = 'not-a-url';
 
         await component.addCustomRepoToHomebrew();
@@ -49,7 +52,7 @@ describe('InfoComponent', () => {
 
     it('shows error and does not launch for non-http protocols', async () => {
         const {component, appManager} = setup();
-        const dialogSpy = spyOn(MessageDialogComponent, 'open');
+        const dialogSpy = vi.spyOn(MessageDialogComponent, 'open').mockReturnValue({} as any);
         component.homebrewCustomRepoUrl = 'ftp://example.com/repo.json';
 
         await component.addCustomRepoToHomebrew();

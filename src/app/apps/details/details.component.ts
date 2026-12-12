@@ -1,8 +1,8 @@
 import {Component, ElementRef, Inject, OnDestroy, OnInit, Renderer2, ViewChild, ViewEncapsulation, ChangeDetectionStrategy} from '@angular/core';
 import {AppManagerService, IncompatibleReason, PackageManifest, RepositoryItem} from "../../core/services";
-import {noop, Observable, of} from "rxjs";
+import {Observable, of} from "rxjs";
 import { AsyncPipe, NgOptimizedImage } from "@angular/common";
-import {open as openPath} from "@tauri-apps/plugin-shell";
+import {openExternal} from "../../shared/open-external";
 import {
     NgbActiveModal,
     NgbDropdown,
@@ -66,7 +66,7 @@ export class DetailsComponent implements OnInit, OnDestroy {
         this.unsubscribeClickListener = this.renderer2.listen(this.fullDescription.nativeElement, 'click', (event) => {
             if (event.target instanceof HTMLAnchorElement) {
                 event.preventDefault();
-                openPath(event.target.href).then(noop);
+                void openExternal(event.target.href);
             }
         });
     }

@@ -1,6 +1,5 @@
 import {Directive, HostListener} from '@angular/core';
-import {open} from "@tauri-apps/plugin-shell";
-import {noop} from "rxjs";
+import {openExternal} from "../open-external";
 
 @Directive({
     selector: '[appExternalLink]',
@@ -14,8 +13,8 @@ export class ExternalLinkDirective {
         if (!href) {
             return false;
         }
-        if (open && this.isLinkExternal(href)) {
-            open(href).then(noop);
+        if (this.isLinkExternal(href)) {
+            void openExternal(href);
             return false;
         } else {
             window.open(href, '_blank');

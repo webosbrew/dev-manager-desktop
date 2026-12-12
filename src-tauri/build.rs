@@ -41,6 +41,10 @@ fn main() {
             .plugin(
                 "local-file",
                 InlinedPlugin::new().commands(&["checksum", "remove", "copy", "temp_path"]),
+            )
+            .plugin(
+                "external-link",
+                InlinedPlugin::new().commands(&["open_url"]),
             ),
     )
     .expect("failed to run tauri-build");

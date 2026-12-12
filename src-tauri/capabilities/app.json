@@ -21,6 +21,7 @@
     "remote-file:default",
     "dev-mode:default",
     "local-file:default",
+    "external-link:default",
     "log:default",
     "os:default",
     {
