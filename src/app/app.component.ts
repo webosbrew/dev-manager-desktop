@@ -5,7 +5,7 @@ import {SemVer} from 'semver';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {MessageDialogComponent} from './shared/components/message-dialog/message-dialog.component';
 import {UpdateDetailsComponent} from './update-details/update-details.component';
-import {open} from "@tauri-apps/plugin-shell";
+import {openExternal} from "./shared/open-external";
 import {noop} from "rxjs";
 
 @Component({
@@ -47,7 +47,7 @@ export class AppComponent {
     }).result.then((result: boolean | null) => {
       switch (result) {
         case true: {
-          open(info.html_url);
+          void openExternal(info.html_url);
           break;
         }
         case false: {

@@ -95,6 +95,19 @@ impl DeviceManager {
         .map_err(|e| match e.kind() {
             // The device answered, but not with a key.
             ErrorKind::NotFound => Error::NotFound,
+            // The TV isn't reachable or its Key Server is off. The setup
+            // wizard already tells the person what to check, so this is an
+            // expected outcome, not a bug to report.
+            ErrorKind::ConnectionRefused
+            | ErrorKind::ConnectionReset
+            | ErrorKind::ConnectionAborted
+            | ErrorKind::TimedOut
+            | ErrorKind::HostUnreachable
+            | ErrorKind::NetworkUnreachable => Error::IO {
+                code: e.kind(),
+                message: e.to_string(),
+                unhandled: false,
+            },
             _ => e.into(),
         })?;
 

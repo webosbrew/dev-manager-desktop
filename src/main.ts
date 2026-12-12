@@ -13,6 +13,10 @@ initSentry({
         browserTracingIntegration()
     ],
     enabled: !!ReleaseInfo.version,
+    // Send one in five errors. Even without the noisiest errors, the full
+    // volume uses up the monthly error quota within days, after which
+    // Sentry drops everything until the quota resets.
+    sampleRate: 0.2,
     environment: AppConfig.environment,
     release: ReleaseInfo.version || 'local',
     stackParser: (stack: string, skipFirst?: number) => {
