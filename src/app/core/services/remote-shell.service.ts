@@ -1,3 +1,4 @@
+import {isAndroid} from '../../android';
 import {BehaviorSubject, noop, Observable, Subject} from "rxjs";
 import {listen, Event} from "@tauri-apps/api/event";
 import {BackendClient, BackendErrorBody} from "./backend-client";
@@ -94,8 +95,14 @@ export class RemoteShellService extends BackendClient {
     listen('shell-info', () => {
       this.list().then(l => this.shellsSubject.next(l));
     }).then(noop);
+    if (isAndroid()) {
+      listen<ShellToken>('shell-removed', ({payload}) => {
+        this.shellSessions.get(payload)?.complete();
+        this.shellSessions.delete(payload);
+      }).then(noop);
+    }
     listen('shell-opened', (e: Event<ShellToken>) => {
-      console.log('shell-opened', this.shellSessions, e.payload);
+      if (!isAndroid()) console.log('shell-opened', this.shellSessions, e.payload);
       this.obtain(e.payload);
     }).then(noop);
   }

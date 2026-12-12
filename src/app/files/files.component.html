@@ -57,11 +57,11 @@
           </nav>
         </div>
         <button class="btn btn-sm btn-danger ms-2" [disabled]="!history || !hasSelection"
-          (click)="removeFiles(selectedItems)" ngbTooltip="Delete" container="body">
+          (click)="remove()" ngbTooltip="Delete" container="body">
           <i class="bi bi-trash"></i>
         </button>
-        <button class="btn btn-sm btn-primary ms-2" [disabled]="!history || !hasSelection"
-          (click)="downloadFiles(selectedItems)" ngbTooltip="Download" container="body">
+        <button class="btn btn-sm btn-primary ms-2" [disabled]="!history || !canDownload"
+          (click)="download()" ngbTooltip="Download" container="body">
           <i class="bi bi-download"></i>
         </button>
         <div class="btn-group ms-2" ngbDropdown container="body" display="dynamic" role="group"
@@ -70,7 +70,7 @@
             <i class="bi bi-plus-lg"></i>
           </button>
           <ul class="dropdown-menu" ngbDropdownMenu>
-            <li ngbDropdownItem (click)="uploadFiles()">
+            <li ngbDropdownItem (click)="upload()">
               <i class="bi bi-upload me-3"></i>Upload
             </li>
             <li ngbDropdownItem (click)="createDirectory()">
@@ -81,13 +81,13 @@
       </div>
       @if (state.items; as items) {
         <div class="flex-fill table-responsive">
-          <app-files-table [items]="items" (opened)="openItem($event)" (selected)="selectionChanged($event)">
+          <app-files-table [items]="items" (opened)="open($event)" (selected)="selectionChanged($event)">
           </app-files-table>
         </div>
       } @else {
         @if (state.error) {
           <div class="p-3">
-            <app-error-card title="Unable to list directory" [error]="state.error" (retry)="cd(state.dir)"/>
+            <app-error-card title="Unable to list directory" [error]="state.error" (retry)="cd(state.dir, android)"/>
           </div>
         } @else {
           <app-loading-card/>

@@ -1,3 +1,4 @@
+import {isAndroid} from '../android';
 import {emit, Event, listen, once, UnlistenFn} from "@tauri-apps/api/event";
 
 export abstract class EventChannel<RxPayload, ClosePayload> {
@@ -7,14 +8,14 @@ export abstract class EventChannel<RxPayload, ClosePayload> {
     protected constructor(protected token: string) {
         this.promise = Promise.all([
             listen<RxPayload>(`${token}:rx`, (e: Event<RxPayload>) => {
-                console.debug('event-channel::rx', this.token, e.payload);
+                if (!isAndroid()) console.debug('event-channel::rx', this.token, e.payload);
                 if (this.isClosed) {
                     return;
                 }
                 this.onReceive(e.payload);
             }),
             once<ClosePayload>(`${token}:closed`, (e: Event<ClosePayload>) => {
-                console.debug('event-channel::closed', this.token, e.payload);
+                if (!isAndroid()) console.debug('event-channel::closed', this.token, e.payload);
                 if (this.isClosed) {
                     return;
                 }
@@ -38,13 +39,13 @@ export abstract class EventChannel<RxPayload, ClosePayload> {
     }
 
     public async send<P>(payload?: P): Promise<void> {
-        console.debug('event-channel::tx', this.token, payload);
+        if (!isAndroid()) console.debug('event-channel::tx', this.token, payload);
         await this.promise;
         return emit(`${this.token}:tx`, payload);
     }
 
     public async close<P>(payload?: P): Promise<void> {
-        console.debug('event-channel::close', this.token, payload);
+        if (!isAndroid()) console.debug('event-channel::close', this.token, payload);
         return emit(`${this.token}:close`, payload);
     }
 

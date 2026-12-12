@@ -1,10 +1,11 @@
 <div class="w-100 h-100 ls-monitor">
   <div class="top-bar border-bottom p-2">
+    @if (error) { <div role="alert" class="text-danger">{{ error }}</div> }
     <input type="search" class="form-control form-control-sm"
       appSearchBar keywords="sender,destination" (query)="queryUpdated($event)">
     </div>
     <div class="side-bar border-end h-100 d-flex flex-column p-2">
-      <button class="btn btn-sm btn-secondary mt-2" ngbTooltip="Capture" (click)="beginCapture()" [disabled]="!device"
+      <button class="btn btn-sm btn-secondary mt-2" ngbTooltip="Capture" (click)="toggleCapture()" [attr.aria-label]="isCapturing ? 'Stop capture' : 'Start capture'" [disabled]="!device"
         >
       @switch (isCapturing) {
         @case (false) {
@@ -19,7 +20,7 @@
       <i class="bi bi-folder-fill"></i>
     </button>
     @if (isCapture) {
-      <button class="btn btn-sm btn-secondary mt-2" ngbTooltip="Save">
+      <button class="btn btn-sm btn-secondary mt-2" ngbTooltip="Save" (click)="exportCapture()">
         <i class="bi bi-floppy2-fill"></i>
       </button>
     }

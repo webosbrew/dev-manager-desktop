@@ -19,9 +19,39 @@ class FindNetworkArgs {
     lateinit var address: String
 }
 
+@InvokeArg
+class DocumentArgs {
+    lateinit var uri: String
+}
+
 @TauriPlugin
-class LocalNetworkPlugin(activity: Activity) : Plugin(activity) {
-    private val connectivity = activity.getSystemService(ConnectivityManager::class.java)
+class LocalNetworkPlugin(private val host: Activity) : Plugin(host) {
+    override fun load(webView: android.webkit.WebView) {
+        val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+        if (android.os.Build.VERSION.SDK_INT >= 37 &&
+            host.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            host.runOnUiThread { host.requestPermissions(arrayOf(permission), 371) }
+        }
+    }
+
+    // A Storage Access Framework URI can end in an opaque database ID.
+    @Command
+    fun documentName(invoke: Invoke) {
+        try {
+            val uri = android.net.Uri.parse(invoke.parseArgs(DocumentArgs::class.java).uri)
+            require(uri.scheme == "content")
+            val column = android.provider.OpenableColumns.DISPLAY_NAME
+            val name = host.contentResolver.query(uri, arrayOf(column), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(column)) else null
+            }
+            require(!name.isNullOrBlank()) { "The selected file has no display name" }
+            invoke.resolve(JSObject().apply { put("name", name) })
+        } catch (ex: Exception) {
+            invoke.reject(ex.message)
+        }
+    }
+
+    private val connectivity = host.getSystemService(ConnectivityManager::class.java)
 
     /**
      * Find the network to bind a socket for an address to.

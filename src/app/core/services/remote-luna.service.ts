@@ -1,3 +1,4 @@
+import {isAndroid} from '../../android';
 import {
     CommandData,
     CommandSubject,
@@ -28,7 +29,7 @@ export class RemoteLunaService {
                                        falseAsError: boolean = true): Promise<T> {
         const sendCmd = pub ? 'luna-send-pub' : 'luna-send';
         const nonce = self.crypto.randomUUID();
-        console.debug('remote-luna call', nonce, 'send', uri, param);
+        if (!isAndroid()) console.debug('remote-luna call', nonce, 'send', uri, param);
         return this.commands.exec(device, `${sendCmd} -n 1 ${uri} ${escapeSingleQuoteString(JSON.stringify(param))}`, 'utf-8')
             .catch(e => {
                 if (ExecutionError.isCompatible(e) && e.status == 127) {
@@ -41,10 +42,10 @@ export class RemoteLunaService {
                 try {
                     typed = JSON.parse(out.trim());
                 } catch (e) {
-                    console.warn('remote-luna call', nonce, 'invalid response: ', out);
+                    if (!isAndroid()) console.warn('remote-luna call', nonce, 'invalid response: ', out);
                     throw new Error(`Bad response ${out}`);
                 }
-                console.debug('remote-luna call', nonce, 'response', typed);
+                if (!isAndroid()) console.debug('remote-luna call', nonce, 'response', typed);
                 if (typed.returnValue === false) {
                     const errorText: string | undefined = typed['errorText'];
                     if (errorText?.startsWith('Unknown method')) {
@@ -67,7 +68,7 @@ export class RemoteLunaService {
         const command = `${sendCmd} -i ${uri} ${escapeSingleQuoteString(JSON.stringify(param))}`;
         const nonce = self.crypto.randomUUID();
         try {
-            console.debug('remote-luna subscribe', nonce, 'send', uri, param);
+            if (!isAndroid()) console.debug('remote-luna subscribe', nonce, 'send', uri, param);
             const subject = await this.commands.popen(device, command, 'utf-8');
             return new LunaSubscription<T>(subject, nonce);
         } catch (e) {
@@ -99,7 +100,7 @@ export class LunaSubscription<T> {
             }
         }), filter(isNonNull)).subscribe({
             next: (value: T) => {
-                console.debug('remote-luna subscribe', this.nonce, 'response', value);
+                if (!isAndroid()) console.debug('remote-luna subscribe', this.nonce, 'response', value);
                 this.subject.next(value);
             },
             error: (err) => {

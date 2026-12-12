@@ -1,3 +1,4 @@
+import {isAndroid} from '../../android';
 import {Event, listen} from "@tauri-apps/api/event";
 import {invoke} from '@tauri-apps/api/core';
 import {NgZone} from '@angular/core';
@@ -13,14 +14,14 @@ export abstract class BackendClient {
         return new Promise<T>((resolve, reject) => {
             const cmd = `plugin:${(this.category)}|${method}`;
             const call = `${this.category}/${method}`;
-            console.debug('invoke', call, args);
+            if (!isAndroid()) console.debug('invoke', call, args);
             invoke(cmd, args)
                 .then((result: unknown) => {
-                    console.debug('invoke', call, 'result', typeof result, result);
+                    if (!isAndroid()) console.debug('invoke', call, 'result', typeof result, result);
                     this.zone.run(() => resolve(result as any));
                 })
                 .catch((reason: unknown) => {
-                    console.warn('invoke', call, 'error', typeof reason, reason);
+                    if (!isAndroid()) console.warn('invoke', call, 'error', typeof reason, reason);
                     this.zone.run(() => {
                         if (typeof reason === 'string' && reason.startsWith('{')) {
                             try {

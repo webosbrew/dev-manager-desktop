@@ -31,9 +31,30 @@ export class FilesTableComponent {
     selectedItems: FileItem[] | null = null;
 
     allowMultiple: boolean;
+    readonly android: boolean;
+
+    tap(file: FileItem) {
+        if (this.selectedItems?.length || !['d', '-'].includes(file.type)) {
+            this.toggleItemSelection(file);
+        } else {
+            this.openItem(file);
+        }
+    }
+
+    select(file: FileItem, event: Event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.toggleItemSelection(file);
+    }
+
+    ngOnChanges() {
+        if (this.android) this.selectedItems = null;
+    }
 
     constructor() {
-        this.allowMultiple = !['android', 'ios'].includes(osType());
+        const platform = osType();
+        this.android = platform === 'android';
+        this.allowMultiple = platform !== 'ios';
     }
 
     openItem(file: FileItem): void {

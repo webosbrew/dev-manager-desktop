@@ -44,3 +44,40 @@ body {
 .ng-touched.ng-invalid {
   @extend .is-invalid;
 }
+
+// These rules are activated only by the Android WebView.
+body.android {
+  .btn, .form-control, .form-select, .dropdown-item { min-height: 44px; }
+  .btn:has(> i:only-child) { min-width: 44px; }
+  .modal { height: var(--android-height, 100%); }
+  .modal-dialog-scrollable { max-height: 100%; }
+  .modal-body, main { overscroll-behavior: contain; }
+  .modal-body { scroll-padding-bottom: 5rem; }
+  app-home > div > nav { flex-shrink: 0; }
+  app-home main { min-height: 0; min-width: 0; }
+  app-devices, app-device-inline-editor { display: block; }
+  app-device-editor .form-label { margin-bottom: .25rem; }
+  app-device-editor .row > div { margin-top: .65rem; }
+  app-files-table .list-group-item:has([aria-pressed=true]) { background-color: var(--bs-primary-bg-subtle); }
+  app-files-table .list-group-item { -webkit-touch-callout: none; user-select: none; }
+  .terminal-tabs .close { display: inline-block; min-width: 32px; font-size: 1.2rem; }
+  .app-desc, .app-headline { min-width: 0; }
+  .app-title { overflow-wrap: anywhere; }
+  .ls-monitor .table-container { overflow-x: auto !important; }
+
+  @media (max-width: 575.98px) {
+    app-home > div > nav .nav-item { margin: 3px 0; flex: 1; text-align: center; }
+    app-home > div > nav .nav-link { padding: 4px; }
+    app-home > div > nav .nav-link i.bi { font-size: 24px; }
+    app-apps .manager-toolbar > div { flex-wrap: wrap; gap: .5rem; }
+    app-apps .manager-toolbar select { width: 100% !important; }
+    app-apps .manager-toolbar ul { margin-left: 0 !important; }
+    app-apps .manager-toolbar .nav-link { padding: .6rem .5rem; }
+    app-files .manager-toolbar { flex-wrap: wrap !important; gap: .3rem; }
+    app-files .breadcrumb-bar { order: -1; flex-basis: 100%; margin: 0 !important; }
+    app-files .manager-toolbar > .btn-danger { margin-left: auto !important; }
+    .ls-monitor .details-opened { display: none; }
+    .ls-monitor td.name-col, .ls-monitor th.name-col { min-width: 12rem; max-width: 15rem; }
+    app-renew-script .modal-body > .d-flex { flex-direction: column; }
+  }
+}

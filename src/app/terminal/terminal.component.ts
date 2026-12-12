@@ -1,3 +1,4 @@
+import {isAndroid} from '../android';
 import {Component, NgZone, OnDestroy, OnInit, QueryList, ViewChildren, ViewEncapsulation, ChangeDetectionStrategy} from '@angular/core';
 import {DeviceManagerService} from '../core/services';
 import {firstValueFrom, noop, Subscription} from "rxjs";
@@ -51,6 +52,16 @@ import {PtyComponent} from "./pty/pty.component";
 })
 export class TerminalComponent implements OnInit, OnDestroy {
 
+    readonly android = isAndroid();
+    readonly keys = [
+        ['Ctrl', 'Ctrl'], ['Esc', '\x1b'], ['Tab', '\t'], ['←', '\x1b[D'],
+        ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['→', '\x1b[C']
+    ];
+    get activePty(): PtyComponent | undefined {
+        const terminal = this.terminals?.find(item => item.token === this.currentShell);
+        return terminal instanceof PtyComponent ? terminal : undefined;
+    }
+
     public shells: ShellInfo[] = [];
 
     public currentShell?: ShellToken;
@@ -64,6 +75,7 @@ export class TerminalComponent implements OnInit, OnDestroy {
 
     public preferDumbShell: boolean = false;
     public pendingResize?: ITerminalDimensions;
+    private destroyed = false;
     private unlistenFns: UnlistenFn[] = [];
 
     constructor(public deviceManager: DeviceManagerService, private shell: RemoteShellService,
@@ -78,13 +90,19 @@ export class TerminalComponent implements OnInit, OnDestroy {
                 return;
             }
         });
-        this.unlistenFns.push(await listen('shell-info', (event: Event<ShellInfo>) =>
+        this.track(await listen('shell-info', (event: Event<ShellInfo>) =>
             this.zone.run(() => this.updateTab(event.payload))));
-        this.unlistenFns.push(await listen('shell-removed', (event: Event<ShellToken>) =>
+        this.track(await listen('shell-removed', (event: Event<ShellToken>) =>
             this.zone.run(() => this.closeTab(event.payload, false))));
     }
 
+    private track(unlisten: UnlistenFn) {
+        if (this.android && this.destroyed) unlisten();
+        else this.unlistenFns.push(unlisten);
+    }
+
     ngOnDestroy(): void {
+        this.destroyed = true;
         this.subscription?.unsubscribe();
         for (let unlistenFn of this.unlistenFns) {
             unlistenFn();
@@ -110,7 +128,18 @@ export class TerminalComponent implements OnInit, OnDestroy {
         this.shells[tabIndex] = info;
     }
 
-    async newTab(device?: Device): Promise<void> {
+    private opening = false;
+    async newTab(device?: Device) {
+        if (this.android && this.opening) return;
+        this.opening = true;
+        try {
+            await this.openTab(device);
+        } finally {
+            this.opening = false;
+        }
+    }
+
+    private async openTab(device?: Device): Promise<void> {
         const size = this.termSize;
         if (!size) {
             return;

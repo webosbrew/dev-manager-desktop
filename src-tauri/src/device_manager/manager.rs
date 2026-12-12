@@ -51,7 +51,11 @@ impl DeviceManager {
             .await
     }
 
-    pub async fn add(&self, device: &Device) -> Result<Device, Error> {
+    pub async fn add(
+        &self,
+        device: &Device,
+        original_name: Option<String>,
+    ) -> Result<Device, Error> {
         let mut device = device.clone();
         // An inline key becomes a file here, so the shared code sees a name it
         // can resolve. Naming the file needs libssh, which ares-device-lib has
@@ -60,11 +64,34 @@ impl DeviceManager {
             let name = key.name(device.valid_passphrase())?;
             let key_path = self.ssh_dir.ensure()?.join(&name);
             let mut file = File::create(key_path).await?;
-            file.write(data.as_bytes()).await?;
+            file.write_all(data.as_bytes()).await?;
             device.private_key = Some(PrivateKey::Name { name });
         }
         log::info!("Save device {}", device.name);
         self.with_shared(move |shared| {
+            if cfg!(target_os = "android") {
+                let Some(original) = original_name else {
+                    return shared.add(&device);
+                };
+                let devices = shared.list()?;
+                if original != device.name && devices.iter().any(|d| d.name == device.name) {
+                    return Err(IoError::new(
+                        ErrorKind::AlreadyExists,
+                        "Device name already in use",
+                    ));
+                }
+                let current = devices
+                    .into_iter()
+                    .find(|d| d.name == original)
+                    .ok_or_else(|| IoError::new(ErrorKind::NotFound, "Device was removed"))?;
+                device.default = current.default;
+                device.order = current.order;
+                device.indelible = current.indelible;
+                device.files = current.files;
+                device.log_daemon = current.log_daemon;
+                device.no_port_forwarding = current.no_port_forwarding;
+                return shared.modify(&original, &device);
+            }
             // Unlike the CLI, editing a device saves it under the name it
             // already has, so replace an existing entry instead of refusing it.
             if shared.find_or_default(Some(&device.name))?.is_some() {

@@ -89,6 +89,14 @@
       </div>
       <div class="position-absolute w-100 h-100 top-0 bottom-0 tabs-container" [ngbNavOutlet]="nav"></div>
     </div>
+    @if (android) {
+      <div class="d-flex flex-shrink-0 bg-dark">
+        @for (key of keys; track key[0]) {
+          <button class="btn btn-dark flex-fill px-1" [class.active]="key[0] === 'Ctrl' && activePty?.ctrl"
+                  (pointerdown)="$event.preventDefault()" (click)="activePty?.sendShortcut(key[1])">{{ key[0] }}</button>
+        }
+      </div>
+    }
   </div>
 
   @if (shells.length === 0) {

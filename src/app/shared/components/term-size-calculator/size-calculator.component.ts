@@ -1,3 +1,4 @@
+import {isAndroid} from '../../../android';
 import {
   AfterViewInit,
   Component,
@@ -39,6 +40,7 @@ export class SizeCalculatorComponent implements OnInit, AfterViewInit, OnDestroy
     public pendingResizeChange: EventEmitter<ITerminalDimensions | undefined> = new EventEmitter();
     public term: Terminal;
     private readonly fitAddon: FitAddon;
+    private observer?: ResizeObserver;
     private resizeSubscription?: Subscription;
     private termResize!: IDisposable;
 
@@ -68,6 +70,10 @@ export class SizeCalculatorComponent implements OnInit, AfterViewInit, OnDestroy
 
     ngAfterViewInit(): void {
         this.term.open(this.termwin.nativeElement);
+        if (isAndroid()) {
+            this.observer = new ResizeObserver(() => this.fitAddon.fit());
+            this.observer.observe(this.termwin.nativeElement);
+        }
         firstValueFrom(defer(() => of(this.fitAddon.proposeDimensions())).pipe(
             delay(1),
             repeat({
@@ -81,6 +87,7 @@ export class SizeCalculatorComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     ngOnDestroy(): void {
+        this.observer?.disconnect();
         this.termResize.dispose();
         this.term.dispose();
         this.resizeSubscription?.unsubscribe();

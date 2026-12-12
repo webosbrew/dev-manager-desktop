@@ -1,4 +1,5 @@
-import {Component, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {isAndroid, failureMessage, androidRead} from '../android';
+import {Component, HostListener, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {DeviceManagerService} from "../core/services";
 import {Device, FileItem, FileSession} from "../types";
 import {from, Observable, Subscription, tap} from "rxjs";
@@ -40,6 +41,16 @@ export class FilesComponent implements OnInit, OnDestroy {
 
     selectedItems: FileItem[] | null = null;
 
+    readonly android = isAndroid();
+    private busy = false;
+
+    @HostListener('window:android-back', ['$event'])
+    back(event: Event) {
+        if (!this.history?.canBack) return;
+        event.preventDefault();
+        void this.navBack();
+    }
+
     private subscription?: Subscription;
 
     constructor(
@@ -50,6 +61,13 @@ export class FilesComponent implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         this.subscription = this.deviceManager.selected$.subscribe(async selected => {
+            if (this.android && selected && this.device && this.device.name === selected.name
+                && this.device.host === selected.host && this.history) {
+                this.device = selected;
+                this.session = this.deviceManager.fileSession(selected);
+                await this.cd(this.history.current);
+                return;
+            }
             this.files$ = undefined;
             this.history = undefined;
             this.device = selected;
@@ -83,21 +101,29 @@ export class FilesComponent implements OnInit, OnDestroy {
             }
             if (!dir) {
                 yield new FilesState('');
-                dir = await session.home();
+                dir = await androidRead(session.home());
             }
             yield new FilesState(dir);
             console.log('ls', dir);
-            let list = await session!.ls(dir);
+            let list = await androidRead(session!.ls(dir));
             yield new FilesState(dir, list.sort(comparator), undefined);
         }
 
-        return from(task());
+        async function* safeList() {
+            try {
+                yield* task();
+            } catch (error) {
+                if (!isAndroid()) throw error;
+                yield new FilesState(dir, undefined, error as Error);
+            }
+        }
+        return from(safeList());
     }
 
     async cd(dir: string = '', pushHistory: boolean = false): Promise<void> {
         if (!this.device) return;
         this.files$ = this.ls(dir).pipe(tap(state => {
-            if (!pushHistory || !state.completed || this.history?.current === state.dir) {
+            if (!pushHistory || state.error || !state.completed || this.history?.current === state.dir) {
                 return;
             }
             if (!this.history) {
@@ -139,6 +165,28 @@ export class FilesComponent implements OnInit, OnDestroy {
         return a.mtime - b.mtime;
     }
 
+    async action(work: () => Promise<void>) {
+        if (!this.android) return work();
+        if (this.busy) return;
+        this.busy = true;
+        try {
+            await work();
+        } catch (error) {
+            MessageDialogComponent.open(this.modalService, {title: 'File operation failed', message: failureMessage(error), positive: 'Close'});
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    open(file: FileItem) { return this.action(() => this.openItem(file)); }
+    download() { return this.action(() => this.downloadFiles(this.selectedItems)); }
+    upload() { return this.action(() => this.uploadFiles()); }
+    remove() { return this.action(() => this.removeFiles(this.selectedItems)); }
+
+    get canDownload() {
+        return this.hasSelection && (!this.android || this.selectedItems!.every(file => file.type === '-'));
+    }
+
     async openItem(file: FileItem): Promise<void> {
         const cwd = this.history?.current;
         if (!cwd) return;
@@ -148,7 +196,7 @@ export class FilesComponent implements OnInit, OnDestroy {
                 break;
             }
             case '-': {
-                return await this.openFile(file);
+                return this.android ? this.downloadFile(file) : this.openFile(file);
             }
         }
     }
@@ -169,6 +217,7 @@ export class FilesComponent implements OnInit, OnDestroy {
                 tempPath = await this.session!.getTemp(`${cwd}/${file.filename}`, (current, total) => {
                     progress.update('Pulling file from device', total ? current / total * 100 : undefined)
                 });
+                if (this.android) break;
             } catch (e) {
                 result = await MessageDialogComponent.open(this.modalService, {
                     title: `Failed to download file ${file.filename}`,
@@ -190,6 +239,12 @@ export class FilesComponent implements OnInit, OnDestroy {
         const cwd = this.history?.current;
         if (!cwd || !this.device) return;
         if (!files || !files.length) return;
+        if (this.android) {
+            for (const file of files) {
+                if (file.type === '-') await this.downloadFile(file);
+            }
+            return;
+        }
         if (files.length == 1) {
             return await this.downloadFile(files[0]);
         }
@@ -244,6 +299,7 @@ export class FilesComponent implements OnInit, OnDestroy {
             do {
                 try {
                     await this.session!.rm(`${cwd}/${file.filename}`, true);
+                    if (this.android) break;
                 } catch (e) {
                     result = await MessageDialogComponent.open(this.modalService, {
                         title: `Failed to delete ${file.filename}`,
@@ -274,6 +330,7 @@ export class FilesComponent implements OnInit, OnDestroy {
         do {
             try {
                 await this.session!.get(`${cwd}/${file.filename}`, returnValue);
+                if (this.android) break;
             } catch (e) {
                 result = await MessageDialogComponent.open(this.modalService, {
                     title: `Failed to download file ${file.filename}`,

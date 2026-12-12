@@ -7,6 +7,12 @@ use crate::error::Error;
 use crate::session_manager::{Proc, SessionManager};
 
 impl SessionManager {
+    pub fn reset_android_connections(&self) {
+        if cfg!(target_os = "android") {
+            self.pools.lock().unwrap().clear();
+        }
+    }
+
     pub fn session(&self, device: Device) -> Result<ManagedDeviceConnection, Error> {
         self.pool(device).get()
     }
@@ -23,7 +29,7 @@ impl SessionManager {
                     session.mark_last_ok();
                     Ok(ret)
                 }
-                Err(Error::Disconnected) => {
+                Err(Error::Disconnected) if !cfg!(target_os = "android") => {
                     continue;
                 }
                 Err(e) => Err(e),

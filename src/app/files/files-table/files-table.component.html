@@ -1,3 +1,24 @@
+@if (android) {
+  <div class="list-group list-group-flush">
+    @for (file of items; track file.filename) {
+      <div class="list-group-item d-flex align-items-center gap-2 px-2" [class.table-active]="selectedItems?.includes(file)"
+           (contextmenu)="select(file, $event)">
+        <button class="btn d-flex align-items-center text-start flex-fill gap-3 p-1" style="min-width:0" (click)="tap(file)">
+          <i class="bi fs-4 text-primary" [class.bi-folder-fill]="file.type === 'd'" [class.bi-file-earmark]="file.type !== 'd'"></i>
+          <span class="text-break">{{ file.filename }}
+            <small class="d-block text-secondary">{{ file.mtime * 1000 | date:'short' }}
+              @if (file.type === '-') { · {{ file.size | filesize:sizeOptions }} }
+            </small>
+          </span>
+        </button>
+        <button class="btn" [attr.aria-label]="'Select ' + file.filename" [attr.aria-pressed]="!!selectedItems?.includes(file)"
+                (click)="select(file, $event)">
+          <i class="bi" [class.bi-square]="!selectedItems?.includes(file)" [class.bi-check-square-fill]="selectedItems?.includes(file)"></i>
+        </button>
+      </div>
+    } @empty { <p class="p-3 text-secondary">Empty directory</p> }
+  </div>
+} @else {
 <table class="table table-hover">
   <thead>
     <tr>
@@ -78,3 +99,4 @@
     }
   </tbody>
 </table>
+}

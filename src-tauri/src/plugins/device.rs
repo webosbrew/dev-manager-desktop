@@ -2,6 +2,7 @@ use crate::app_dirs::{self, GetAppSshKeyDir};
 use crate::device_manager::privkey::PrivateKeyExt;
 use crate::device_manager::{Device, DeviceCheckConnection, DeviceManager, PrivateKeyInfo};
 use crate::error::Error;
+use crate::session_manager::SessionManager;
 use std::io::Read;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -11,7 +12,14 @@ use tauri::{AppHandle, State};
 use tauri_plugin_fs::{FilePath, Fs, OpenOptions};
 
 #[tauri::command]
-async fn list(manager: State<'_, DeviceManager>) -> Result<Vec<Device>, Error> {
+async fn list(
+    manager: State<'_, DeviceManager>,
+    sessions: State<'_, SessionManager>,
+    reconnect: Option<bool>,
+) -> Result<Vec<Device>, Error> {
+    if reconnect == Some(true) {
+        sessions.reset_android_connections();
+    }
     manager.list().await
 }
 
@@ -24,8 +32,15 @@ async fn set_default(
 }
 
 #[tauri::command]
-async fn add(manager: State<'_, DeviceManager>, device: Device) -> Result<Device, Error> {
-    manager.add(&device).await
+async fn add(
+    manager: State<'_, DeviceManager>,
+    sessions: State<'_, SessionManager>,
+    device: Device,
+    original_name: Option<String>,
+) -> Result<Device, Error> {
+    let saved = manager.add(&device, original_name).await?;
+    sessions.reset_android_connections();
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -33,8 +48,11 @@ async fn remove(
     manager: State<'_, DeviceManager>,
     name: String,
     remove_key: bool,
+    sessions: State<'_, SessionManager>,
 ) -> Result<(), Error> {
-    manager.remove(&name, remove_key).await
+    manager.remove(&name, remove_key).await?;
+    sessions.reset_android_connections();
+    Ok(())
 }
 
 #[tauri::command]
@@ -97,7 +115,10 @@ async fn app_ssh_pubkey<R: Runtime>(app: AppHandle<R>) -> Result<String, Error> 
 
 #[tauri::command]
 async fn ssh_key_dir<R: Runtime>(app: AppHandle<R>) -> Result<String, Error> {
-    Ok(app_dirs::ssh_dir(&app).unwrap().to_string_lossy().to_string())
+    Ok(app_dirs::ssh_dir(&app)
+        .unwrap()
+        .to_string_lossy()
+        .to_string())
 }
 
 /// Initializes the plugin.

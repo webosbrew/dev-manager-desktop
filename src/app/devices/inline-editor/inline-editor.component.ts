@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage} from '../../android';
 import {Component, EventEmitter, Input, Output, ChangeDetectionStrategy} from '@angular/core';
 import {AppPrivKeyName, Device, NewDevice, NewDeviceAuthentication} from "../../types";
 import {
@@ -16,6 +17,30 @@ import {
     styleUrl: './inline-editor.component.scss'
 })
 export class InlineEditorComponent {
+    readonly android = isAndroid();
+    @Input() saving = false;
+    busy = false;
+    status = '';
+
+    async run(editor: DeviceEditorComponent, test: boolean) {
+        if (this.busy || this.saving) return;
+        this.busy = true;
+        this.status = test ? 'Connecting…' : 'Saving…';
+        try {
+            if (test) {
+                await editor.testConnection();
+                this.status = 'Connected successfully.';
+            } else {
+                this.save.emit(await editor.submit());
+                this.status = '';
+            }
+        } catch (error) {
+            this.status = failureMessage(error);
+        } finally {
+            this.busy = false;
+        }
+    }
+
     @Input()
     device!: Device;
 

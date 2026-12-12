@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage} from '../../android';
 import {Component, Inject, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Device} from '../../types';
@@ -17,6 +18,7 @@ import Mustache from 'mustache';
 })
 export class RenewScriptComponent implements OnInit {
 
+    saveError = '';
     public renewScriptContent?: string;
 
     constructor(
@@ -43,6 +45,7 @@ export class RenewScriptComponent implements OnInit {
     }
 
     saveScript(content: string): void {
+        this.saveError = '';
         showSaveDialog({
             defaultPath: `renew-devmode-${this.device.name}.sh`
         }).then(value => {
@@ -50,6 +53,8 @@ export class RenewScriptComponent implements OnInit {
                 return;
             }
             return writeTextFile(value, content);
-        }).catch(noop);
+        }).catch(error => {
+            if (isAndroid()) this.saveError = failureMessage(error);
+        });
     }
 }

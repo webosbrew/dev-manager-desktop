@@ -1,5 +1,7 @@
+import {isAndroid} from '../../android';
 import {Device, FileItem, FileSession} from '../../types';
 import {RemoteCommandService} from './remote-command.service';
+import {invoke} from '@tauri-apps/api/core';
 import {basename} from '@tauri-apps/api/path'
 import {RemoteFileService} from "./remote-file.service";
 import {ProgressCallback} from './progress-callback';
@@ -54,7 +56,12 @@ export class FileSessionImpl implements FileSession {
                       progressCb: ProgressCallback, failCb: (name: string, e: Error) => Promise<boolean>): Promise<void> {
         for (let i = 0; i < sources.length; i++) {
             const source = sources[i];
-            const name = await basename(source);
+            const name = isAndroid() && source.startsWith('content://')
+                ? (await invoke<{name: string}>('plugin:local-network|document_name', {uri: source})).name
+                : await basename(source);
+            if (isAndroid() && (!name || name === '.' || name === '..' || /[\/\\\0]/.test(name))) {
+                throw new Error('Invalid upload filename');
+            }
             const target = `${pwd}/${name}`;
             fileCb(name, i, sources.length);
             let retry = false;

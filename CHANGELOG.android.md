@@ -1,0 +1,17 @@
+# Android changelog
+
+## 1.99.21 · Android test builds
+
+- Edit and rename saved TVs, test a connection separately, and keep the saved Developer Mode key for offline edits.
+- Reject duplicate names and show validation, SSH key import and save errors.
+- Refresh the selected TV and reset cached connections after edits, network changes and resume.
+- Request local network access on Android 17 and later.
+- Use Android Back to close dialogs, cancel an edit, navigate folders and return to Apps.
+- Tap to open a folder or save a file. Long-press or use the checkboxes to select multiple files.
+- Stop retrying downloads and deletions as soon as the operation succeeds.
+- Refresh installed app indicators when switching TVs and keep the install button accessible on narrow screens.
+- Save screenshots through the Android picker and report Homebrew Channel installation errors.
+- Use Ctrl, Esc, Tab and arrow keys above the Android keyboard in the terminal.
+- Stop and export ls-monitor captures as JSON Lines.
+- Keep credentials, terminal clipboard contents and backend payloads out of Android console logs.
+- Install the ARM64 test APK alongside the original app on Android 9 or later. This test series uses a public test key. Only install updates from trusted sources.
