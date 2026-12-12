@@ -1,7 +1,18 @@
-<app-device-editor [name]="device.name" [username]="device.username" [auth]="deviceAuth"
+<app-device-editor [existing]="device" [name]="device.name" [username]="device.username" [auth]="deviceAuth"
                    [port]="device.port" [host]="device.host" [description]="device.description"
                    #deviceEditor>
 </app-device-editor>
+@if (android) {
+  <p role="status" class="my-2">{{ saving ? 'Saving…' : status }}</p>
+  <fieldset [disabled]="busy || saving" class="d-grid gap-2">
+    <button class="btn btn-outline-primary" (click)="run(deviceEditor, true)" [disabled]="!deviceEditor.valid">Test connection</button>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-danger" (click)="remove.emit(device)">Delete</button>
+      <button class="btn btn-secondary ms-auto" (click)="closed.emit()">Cancel</button>
+      <button class="btn btn-primary" (click)="run(deviceEditor, false)" [disabled]="!deviceEditor.valid">Save</button>
+    </div>
+  </fieldset>
+} @else {
 <div class="mt-2 w-100 d-flex flex-row">
   <button class="btn btn-sm btn-danger" (click)="$event.stopPropagation(); remove.emit(device)">
     Delete
@@ -13,3 +24,4 @@
           [disabled]="!deviceEditor.valid">Save
   </button>
 </div>
+}

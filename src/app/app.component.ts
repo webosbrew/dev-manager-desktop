@@ -1,8 +1,13 @@
-import {Component, ChangeDetectionStrategy} from '@angular/core';
+import {isAndroid, failureMessage} from './android';
+import {WizardComponent} from './add-device/wizard/wizard.component';
+import {ProgressDialogComponent} from './shared/components/progress-dialog/progress-dialog.component';
+import {exit, onBackButtonPress} from '@tauri-apps/api/app';
+import {Router} from '@angular/router';
+import {Component, inject, NgZone, ChangeDetectionStrategy} from '@angular/core';
 import {DeviceManagerService, Release, UpdateService} from './core/services';
 import PackageInfo from '../../package.json';
 import {SemVer} from 'semver';
-import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
+import {NgbModal, NgbModalRef} from '@ng-bootstrap/ng-bootstrap';
 import {MessageDialogComponent} from './shared/components/message-dialog/message-dialog.component';
 import {UpdateDetailsComponent} from './update-details/update-details.component';
 import {open} from "@tauri-apps/plugin-shell";
@@ -22,7 +27,7 @@ export class AppComponent {
     private modalService: NgbModal,
     private deviceManager: DeviceManagerService
   ) {
-    update.getRecentRelease().then(async info => {
+    if (!isAndroid()) update.getRecentRelease().then(async info => {
       let curVer = new SemVer(PackageInfo.version, true);
       const until = update.ignoreUntil;
       if (until && curVer.compare(until) < 0) {
@@ -33,7 +38,62 @@ export class AppComponent {
         await this.notifyUpdate(info, remoteVer);
       }
     }).catch(noop);
-    deviceManager.load();
+    if (isAndroid()) {
+      this.setupAndroid(inject(Router), inject(NgZone));
+    } else {
+      deviceManager.load();
+    }
+  }
+
+  private setupAndroid(router: Router, zone: NgZone) {
+    document.body.classList.add('android');
+    const resize = () => {
+      const height = (window.visualViewport?.height ?? innerHeight) + 'px';
+      document.body.style.height = height;
+      document.body.style.setProperty('--android-height', height);
+    };
+    resize();
+    window.visualViewport?.addEventListener('resize', resize);
+    let dialogs: NgbModalRef[] = [];
+    this.modalService.activeInstances.subscribe(refs => dialogs = refs);
+    void onBackButtonPress(() => zone.run(() => {
+      const dialog = dialogs.at(-1);
+      if (dialog?.componentInstance instanceof ProgressDialogComponent) return;
+      if (dialog?.componentInstance instanceof WizardComponent) {
+        const wizard = dialog.componentInstance;
+        if (wizard.activateId !== 'mode-select') return wizard.prevStep();
+        if (!wizard.cancellable) return void exit(0);
+      }
+      if (dialog) return dialog.dismiss('Back');
+      if (!window.dispatchEvent(new Event('android-back', {cancelable: true}))) return;
+      if (router.url.startsWith('/home/apps')) {
+        void exit(0);
+      } else {
+        const more = /^\/home\/(devices|debug)/.test(router.url);
+        void router.navigateByUrl(more ? '/home/nav-more' : '/home/apps', {replaceUrl: true});
+      }
+    }));
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        await this.deviceManager.refresh(true);
+      } catch (error) {
+        const retry = MessageDialogComponent.open(this.modalService, {
+          title: 'Unable to load devices', message: failureMessage(error), positive: 'Retry', negative: 'Cancel'
+        });
+        if (await retry.result.catch(() => false)) void refresh();
+      }
+    };
+    const resume = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!document.hidden) void refresh();
+      }, 500);
+    };
+    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume);
+    (navigator as Navigator & {connection?: EventTarget}).connection?.addEventListener('change', resume);
+    void refresh();
   }
 
   private async notifyUpdate(info: Release, version: SemVer): Promise<void> {

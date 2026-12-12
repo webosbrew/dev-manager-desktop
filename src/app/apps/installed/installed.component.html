@@ -3,6 +3,9 @@
   <app-error-card title="Unable to get installed apps" [error]="installedError" (retry)="loadPackages()">
   </app-error-card>
 } @else if (installed) {
+  @if (parent.android && !installed.length) {
+    <p class="text-secondary">No installed apps found on this TV.</p>
+  }
   <ul class="list-group list-group-flush">
     @for (pkg of installed; track pkg.id) {
       <li class="list-group-item app-item d-flex flex-row align-items-center"

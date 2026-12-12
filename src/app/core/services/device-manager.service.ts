@@ -1,3 +1,4 @@
+import {isAndroid, androidRead} from '../../android';
 import {Injectable, NgZone} from "@angular/core";
 import {BehaviorSubject, from, Observable, Subject} from "rxjs";
 import {CrashReportEntry, Device, DeviceLike, FileItem, FileSession, NewDevice, StorageInfo} from '../../types';
@@ -36,6 +37,19 @@ export class DeviceManagerService extends BackendClient {
     }
 
 
+    private refreshId = 0;
+
+    async refresh(reconnect = false): Promise<void> {
+        const id = ++this.refreshId;
+        const devices = await androidRead(this.invoke<Device[]>('list', {reconnect}));
+        if (this.refreshId === id) this.onDevicesUpdated(devices);
+    }
+
+    async updateDevice(originalName: string, device: NewDevice): Promise<void> {
+        await this.invoke('add', {device, originalName});
+        await this.refresh();
+    }
+
     load(): void {
         this.list().then(devices => this.onDevicesUpdated(devices));
     }
@@ -46,12 +60,13 @@ export class DeviceManagerService extends BackendClient {
 
     async setDefault(name: string): Promise<Device> {
         const device = await this.invoke<Device>('set_default', {name});
-        this.load();
+        if (isAndroid()) await this.refresh();
+        else this.load();
         return device;
     }
 
     async removeDevice(name: string, removeKey: boolean): Promise<void> {
-        return await this.invoke('remove', {name, removeKey}).then(() => this.load());
+        return await this.invoke('remove', {name, removeKey}).then(() => isAndroid() ? this.refresh() : this.load());
     }
 
     async addDevice(device: NewDevice): Promise<Device> {

@@ -1,3 +1,4 @@
+import {isAndroid} from '../../android';
 import {AfterViewInit, Component, ElementRef, Input, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {IDisposable, Terminal} from "@xterm/xterm";
 import {ITerminalDimensions} from "@xterm/addon-fit";
@@ -27,6 +28,16 @@ export class PtyComponent implements OnInit, AfterViewInit, OnDestroy, ITerminal
     public term: Terminal;
 
     private shell: ShellObservable | null = null;
+
+    private output?: import('rxjs').Subscription;
+    private disposed = false;
+    ctrl = false;
+
+    sendShortcut(key: string) {
+        if (key === 'Ctrl') this.ctrl = !this.ctrl;
+        else void this.sendData(key);
+        this.focus();
+    }
 
     private termListeners: IDisposable[] = [];
 
@@ -70,6 +81,11 @@ export class PtyComponent implements OnInit, AfterViewInit, OnDestroy, ITerminal
         for (let l of this.termListeners) {
             l.dispose();
         }
+        if (isAndroid()) {
+            this.disposed = true;
+            this.output?.unsubscribe();
+            this.term.dispose();
+        }
         if (this.shell) {
             this.shell = null;
         }
@@ -90,6 +106,7 @@ export class PtyComponent implements OnInit, AfterViewInit, OnDestroy, ITerminal
         this.shell = shell;
         const cols = this.term.cols, rows = this.term.rows;
         const screen = await shell.screen(rows, cols);
+        if (this.disposed) return;
         if (screen.data) {
             await this.recvData(screen.data);
         } else if (screen.rows) {
@@ -102,7 +119,8 @@ export class PtyComponent implements OnInit, AfterViewInit, OnDestroy, ITerminal
                 firstLine = false;
             }
         }
-        shell.subscribe((buffer) => {
+        if (this.disposed) return;
+        this.output = shell.subscribe((buffer) => {
             this.term.write(buffer.data);
         }, (error) => {
             console.log('shell error', error);
@@ -122,6 +140,10 @@ export class PtyComponent implements OnInit, AfterViewInit, OnDestroy, ITerminal
     }
 
     async sendData(key: string): Promise<void> {
+        if (this.ctrl) {
+            if (/^[a-zA-Z]$/.test(key)) key = String.fromCharCode(key.toUpperCase().charCodeAt(0) - 64);
+            this.ctrl = false;
+        }
         // Preserve key order across asynchronous Tauri calls, including Enter after IME input.
         this.pendingWrite = this.pendingWrite.then(() => this.shell?.write(key)).catch(error => {
             console.error('Failed to write terminal input', error);
@@ -135,14 +157,14 @@ export class PtyComponent implements OnInit, AfterViewInit, OnDestroy, ITerminal
             (event.key === 'v' && event.ctrlKey)
         ) {
             const text = await navigator.clipboard.readText();
-            console.info('pasting text', text);
+            if (!isAndroid()) console.info('pasting text', text);
             await this.sendData(text);
         } else if (
             (event.key === 'Insert' && event.ctrlKey) ||
             (event.key === 'c' && event.ctrlKey && event.shiftKey)
         ) {
             const text = this.term.getSelection();
-            console.info('copying text', text);
+            if (!isAndroid()) console.info('copying text', text);
             await navigator.clipboard.writeText(text);
         }
     }

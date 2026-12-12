@@ -21,7 +21,7 @@
           </ng-template>
         </li>
       </ul>
-      <button class="btn btn-primary text-nowrap ms-auto" (click)="openInstallChooser()">
+      <button class="btn btn-primary text-nowrap ms-auto" [disabled]="installing" (click)="openInstallChooser()">
         <i class="bi bi-folder-fill me-2"></i>Install
       </button>
     </div>

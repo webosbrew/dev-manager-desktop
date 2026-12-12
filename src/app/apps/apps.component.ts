@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage} from '../android';
 import {Component, Injector, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {noop, Observable, Subscription} from 'rxjs';
@@ -23,6 +24,7 @@ import {DetailsComponent} from "./details/details.component";
 })
 export class AppsComponent implements OnInit, OnDestroy {
 
+    readonly android = isAndroid();
     packages$?: Observable<PackageInfo[] | null>;
     instPackages?: Record<string, RawPackageInfo>;
     device: Device | null = null;
@@ -44,6 +46,7 @@ export class AppsComponent implements OnInit, OnDestroy {
     ngOnInit(): void {
         this.devices$ = this.deviceManager.devices$;
         this.deviceSubscription = this.deviceManager.selected$.subscribe((device) => {
+            if (isAndroid()) this.instPackages = undefined;
             this.device = device;
             if (device) {
                 this.loadPackages();
@@ -68,7 +71,7 @@ export class AppsComponent implements OnInit, OnDestroy {
         this.packages$ = this.appManager.packages$(device);
         this.packagesSubscription = this.packages$.subscribe({
             next: (pkgs) => {
-                if (pkgs?.length) {
+                if (pkgs?.length || (isAndroid() && pkgs)) {
                     this.instPackages = keyBy(pkgs, (pkg) => pkg.id);
                 }
             }, error: noop
@@ -76,8 +79,24 @@ export class AppsComponent implements OnInit, OnDestroy {
         this.appManager.load(device).catch(noop);
     }
 
+    installing = false;
+
     async openInstallChooser(): Promise<void> {
+        if (!isAndroid()) return this.choosePackage();
+        if (this.installing) return;
+        this.installing = true;
+        try {
+            await this.choosePackage();
+        } catch (error) {
+            MessageDialogComponent.open(this.modalService, {message: failureMessage(error), positive: 'Close'});
+        } finally {
+            this.installing = false;
+        }
+    }
+
+    private async choosePackage(): Promise<void> {
         if (!this.device) return;
+        const original = this.device;
         const path = await showOpenDialog({
             filters: [{name: 'IPK package', extensions: ['ipk']}],
             multiple: false,
@@ -89,7 +108,7 @@ export class AppsComponent implements OnInit, OnDestroy {
         const progress = ProgressDialogComponent.open(this.modalService);
         const component = progress.componentInstance as ProgressDialogComponent;
         try {
-            await this.appManager.installByPath(this.device, path,
+            await this.appManager.installByPath(isAndroid() ? original : this.device, path,
                 (progress, statusText) => component.update(statusText, progress));
         } catch (e) {
             console.warn(e);

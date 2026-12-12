@@ -1,3 +1,4 @@
+import {isAndroid, androidRead} from '../../android';
 import {Injectable} from '@angular/core';
 import {BehaviorSubject, EmptyError, firstValueFrom, noop, Observable, Subject, throwError, timeout} from 'rxjs';
 import {Device, PackageInfo, RawPackageInfo} from '../../types';
@@ -43,14 +44,14 @@ export class AppManagerService {
 
     async load(device: Device): Promise<PackageInfo[]> {
         const subject = this.obtainSubject(device);
-        return this.list(device)
+        return androidRead(this.list(device))
             .then(pkgs => {
                 subject.next(pkgs);
                 return pkgs;
             })
             .catch((error: any) => {
                 subject.error(error);
-                this.packagesSubjects.delete(device.name);
+                this.packagesSubjects.delete(this.packageKey(device));
                 return [];
             });
     }
@@ -186,11 +187,15 @@ export class AppManagerService {
         }
     }
 
+    private packageKey(device: Device): string {
+        return isAndroid() ? JSON.stringify([device.name, device.host, device.port, device.username]) : device.name;
+    }
+
     private obtainSubject(device: Device): Subject<PackageInfo[] | null> {
-        let subject = this.packagesSubjects.get(device.name);
+        let subject = this.packagesSubjects.get(this.packageKey(device));
         if (!subject) {
             subject = new BehaviorSubject<PackageInfo[] | null>(null);
-            this.packagesSubjects.set(device.name, subject);
+            this.packagesSubjects.set(this.packageKey(device), subject);
         }
         return subject;
     }

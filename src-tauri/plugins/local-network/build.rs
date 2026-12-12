@@ -1,6 +1,5 @@
 fn main() {
-    // No commands: the app calls this plugin from Rust, never from the webview.
-    tauri_plugin::Builder::new(&[])
+    tauri_plugin::Builder::new(&["document_name"])
         .android_path("android")
         .build();
 }

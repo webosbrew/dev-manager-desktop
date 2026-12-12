@@ -1,8 +1,10 @@
+import {isAndroid, failureMessage} from '../android';
 import {Component, ElementRef, HostListener, Injector, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Device} from '../types';
 import {DeviceManagerService} from '../core/services';
 import packageInfo from '../../../package.json';
+import {MessageDialogComponent} from '../shared/components/message-dialog/message-dialog.component';
 import {WizardComponent} from "../add-device/wizard/wizard.component";
 import {noop} from "rxjs";
 import {filter} from "rxjs/operators";
@@ -32,7 +34,7 @@ export class HomeComponent implements OnInit {
     ) {
         deviceManager.devices$.pipe(filter(isNonNull)).subscribe((devices) => {
             this.selectedDevice = devices.find((device) => device.default) || devices[0];
-            if (!this.selectedDevice) {
+            if (!this.selectedDevice && (!isAndroid() || !this.modalService.hasOpenModals())) {
                 this.openSetupDevice(false);
             }
         });
@@ -47,7 +49,7 @@ export class HomeComponent implements OnInit {
 
     openSetupDevice(cancellable: boolean): void {
         const ref = this.modalService.open(WizardComponent, {
-            size: 'xl', centered: true, scrollable: true,
+            fullscreen: isAndroid(), size: 'xl', centered: true, scrollable: true,
             injector: Injector.create({
                 providers: [
                     {provide: 'cancellable', useValue: cancellable}
@@ -55,7 +57,12 @@ export class HomeComponent implements OnInit {
             }),
             beforeDismiss: () => cancellable,
         });
-        ref.result.then((device) => this.deviceManager.setDefault(device.name)).catch(noop);
+        ref.result.then((device) => this.deviceManager.setDefault(device.name).catch(error => {
+            if (isAndroid()) {
+                this.deviceManager.load();
+                MessageDialogComponent.open(this.modalService, {message: failureMessage(error), positive: 'Close'});
+            }
+        })).catch(noop);
     }
 
     defaultDragOver(event: DragEvent): void {

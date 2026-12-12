@@ -1,3 +1,4 @@
+import {isAndroid} from '../../android';
 import {Directive, ElementRef, HostBinding, Input, Renderer2} from '@angular/core';
 import {NgControl} from "@angular/forms";
 import {NewDeviceAuthentication} from "../../types";
@@ -37,8 +38,10 @@ export class SshAuthValueDirective {
     @HostBinding('type')
     get inputType(): string {
         switch (this.appSshAuthValue) {
+            case NewDeviceAuthentication.DevKey:
+                return isAndroid() ? 'password' : 'text';
             case NewDeviceAuthentication.Password:
-                return 'password';
+                return isAndroid() ? 'text' : 'password';
             default:
                 return 'text';
         }

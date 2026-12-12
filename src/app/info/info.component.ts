@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage, androidRead} from '../android';
 import {Component, Injector, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {noop, Subscription} from 'rxjs';
@@ -17,6 +18,7 @@ import {RenewScriptComponent} from './renew-script/renew-script.component';
 import {HomebrewChannelConfiguration} from "../types/luna-apis";
 import {MessageDialogComponent} from "../shared/components/message-dialog/message-dialog.component";
 import {RemoteFileService} from "../core/services/remote-file.service";
+import {save} from '@tauri-apps/plugin-dialog';
 import {open as openPath} from "@tauri-apps/plugin-shell";
 import {APP_ID_HBCHANNEL} from "../shared/constants";
 import {fromPromise} from "rxjs/internal/observable/innerFrom";
@@ -69,10 +71,13 @@ export class InfoComponent implements OnInit, OnDestroy {
 
     loadInfo(): void {
         const device = this.device;
-        if (!device) return;
+        if (!device) {
+            if (isAndroid()) this.infoSubscription?.unsubscribe();
+            return;
+        }
         this.infoError = null;
         this.infoSubscription?.unsubscribe();
-        this.infoSubscription = fromPromise(this.deviceManager.getDeviceInfo(device)).subscribe({
+        this.infoSubscription = fromPromise(androidRead(this.deviceManager.getDeviceInfo(device))).subscribe({
             next: (info) => {
                 this.deviceInfo = info;
                 Promise.allSettled([this.loadDevModeInfo(device), this.loadHomebrewInfo(device)]).then(noop);
@@ -86,7 +91,13 @@ export class InfoComponent implements OnInit, OnDestroy {
     async renewDevMode(): Promise<void> {
         const device = this.device;
         if (!device) return;
-        await this.deviceManager.extendDevMode(device);
+        try {
+            await this.deviceManager.extendDevMode(device);
+        } catch (error) {
+            if (!isAndroid()) throw error;
+            MessageDialogComponent.open(this.modalService, {title: 'Renewal failed', message: failureMessage(error), positive: 'Close'});
+            return;
+        }
         await this.loadDevModeInfo(device);
     }
 
@@ -109,7 +120,13 @@ export class InfoComponent implements OnInit, OnDestroy {
         if (!device || device.username !== 'root') return;
         const progress = ProgressDialogComponent.open(this.modalService);
         try {
+            const dest = isAndroid() ? await save({defaultPath: 'screenshot.png'}) : null;
+            if (isAndroid() && !dest) return;
             const imgPath = await this.deviceManager.takeScreenshot(device, method);
+            if (dest) {
+                await this.files.get(device, imgPath, dest).finally(() => this.files.rm(device, imgPath, false).catch(noop));
+                return;
+            }
             const tempPath = await this.files.getTemp(device, imgPath)
                 .finally(() => this.files.rm(device, imgPath, false).catch(noop));
             await openPath(tempPath);
@@ -130,16 +147,21 @@ export class InfoComponent implements OnInit, OnDestroy {
             return;
         }
         try {
-            this.devModeInfo = await this.devMode.status(device);
+            const status = await androidRead(this.devMode.status(device));
+            if (!isAndroid() || this.device === device) this.devModeInfo = status;
         } catch (e) {
-            this.devModeInfo = null;
+            if (!isAndroid() || this.device === device) this.devModeInfo = null;
         }
     }
 
     private async loadHomebrewInfo(device: Device): Promise<void> {
-        this.homebrewAppInfo = await this.appManager.info(device, APP_ID_HBCHANNEL);
+        const info = await this.appManager.info(device, APP_ID_HBCHANNEL);
+        if (isAndroid() && this.device !== device) return;
+        this.homebrewAppInfo = info;
         this.homebrewRepoManifest = await this.appsRepo.showApp(APP_ID_HBCHANNEL);
-        this.homebrewAppConfig = await this.deviceManager.getHbChannelConfig(device).catch(() => null);
+        const config = await this.deviceManager.getHbChannelConfig(device).catch(() => null);
+        if (isAndroid() && this.device !== device) return;
+        this.homebrewAppConfig = config;
         if (this.homebrewRepoManifest && this.homebrewAppInfo) {
             this.homebrewRepoHasUpdate = this.homebrewRepoManifest.manifest?.hasUpdate(this.homebrewAppInfo.version) === true;
         }
@@ -156,7 +178,9 @@ export class InfoComponent implements OnInit, OnDestroy {
             await this.appManager.installByManifest(device, item.manifest!,
                 (progress, statusText) => component.update(statusText, progress));
         } catch (e) {
-            // Ignore
+            if (isAndroid()) MessageDialogComponent.open(this.modalService, {
+                title: 'Homebrew Channel installation failed', message: failureMessage(e), positive: 'Close'
+            });
         } finally {
             progress.close(true);
         }

@@ -1,0 +1,82 @@
+name: Android APK
+on:
+  push:
+    branches: [main, android-stabilization]
+    tags: ['android-v*']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a GitHub prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: '28.2.13676358'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: 'platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;${{ env.NDK_VERSION }}'
+      - name: Configure Android toolchain
+        run: |
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm test
+      - name: Build ARM64 APK
+        run: |
+          npm run tauri android init -- --ci
+          node scripts/android-test-config.mjs
+          npm run tauri android build -- --ci --apk --target aarch64 --features vendored-openssl
+      - name: Sign and verify test package
+        run: |
+          input=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' -print -quit)
+          bash scripts/sign-android-test.sh "$input" "webOS-Dev-Manager-arm64-$ANDROID_BUILD_NUMBER.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: |
+            *.apk
+            *.apk.sha256
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/android-v') || inputs.release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-arm64
+      - name: Publish APK and bullet-point notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-build-$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          awk '/^## / { if (seen++) exit } /^- / { print }' CHANGELOG.android.md > notes.md
+          test -s notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Android ARM64 · $tag" --notes-file notes.md *.apk *.apk.sha256

@@ -3,6 +3,7 @@
   <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss('Close click')"></button>
 </div>
 <div class="modal-body">
+  @if (saveError) { <div role="alert" class="text-danger">{{ saveError }}</div> }
   <div class="d-flex">
     <ul ngbNav #nav="ngbNav" class="nav-pills me-4" orientation="vertical">
       <li ngbNavItem="manual">

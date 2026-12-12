@@ -1,11 +1,12 @@
+import {isAndroid, failureMessage} from '../../android';
 import {Component, Input, OnDestroy, ChangeDetectionStrategy} from '@angular/core';
 import {Device} from "../../types";
 import {finalize, from, Observable, Subscription} from "rxjs";
 import {ExecutionError, RemoteCommandService} from "../../core/services/remote-command.service";
 import {map} from "rxjs/operators";
 import {trimEnd} from "lodash-es";
-import {readTextFileLines} from '@tauri-apps/plugin-fs'
-import {open as showOpenDialog} from '@tauri-apps/plugin-dialog'
+import {readTextFileLines, writeTextFile} from '@tauri-apps/plugin-fs'
+import {open as showOpenDialog, save} from '@tauri-apps/plugin-dialog'
 import {TokenizedSearchParserResult} from "../../shared/directives";
 
 export declare interface MonitorMessage {
@@ -61,6 +62,69 @@ export class LsMonitorComponent implements OnDestroy {
     selectedRow?: CallEntry;
     private entriesMap: Record<string, CallEntry> = {};
 
+    readonly android = isAndroid();
+    private capture?: Subscription;
+    private captured: MonitorMessage[] = [];
+    private destroyed = false;
+    private generation = 0;
+    error = '';
+
+    async toggleCapture() {
+        if (!this.android) return this.beginCapture();
+        if (this.isCapturing) {
+            this.generation++;
+            this.capture?.unsubscribe();
+            this.isCapturing = false;
+            return;
+        }
+        if (!this.device) return;
+        const generation = ++this.generation;
+        this.error = '';
+        this.isCapturing = true;
+        try {
+            const proc = await this.cmd.popen(this.device, 'ls-monitor -j', 'utf-8');
+            if (this.destroyed || generation !== this.generation) {
+                await proc.write();
+                return;
+            }
+            this.isCapture = true;
+            this.captured = [];
+            this.messages = from(this.captured);
+            this.reload(this.messages);
+            this.capture = proc.pipe(
+                map(line => JSON.parse(line.data) as MonitorMessage),
+                finalize(() => {
+                    this.isCapturing = false;
+                    void proc.write().catch(() => undefined);
+                })
+            ).subscribe({
+                next: message => {
+                    this.captured.push(message);
+                    this.append(message);
+                    if (this.captured.length >= 10000) {
+                        this.capture?.unsubscribe();
+                        this.error = 'Capture stopped at 10,000 messages. Save to keep them.';
+                    }
+                },
+                error: error => this.error = failureMessage(error)
+            });
+        } catch (error) {
+            if (generation !== this.generation) return;
+            this.error = failureMessage(error);
+            this.isCapturing = false;
+        }
+    }
+
+    async exportCapture() {
+        if (!this.android) return;
+        try {
+            const file = await save({defaultPath: 'ls-monitor.jsonl'});
+            if (file) await writeTextFile(file, this.captured.map(message => JSON.stringify(message)).join('\n') + '\n');
+        } catch (error) {
+            this.error = failureMessage(error);
+        }
+    }
+
     private unsubscribe?: Subscription;
     private searchQuery: SearchQuery = {};
 
@@ -68,12 +132,14 @@ export class LsMonitorComponent implements OnDestroy {
     }
 
     ngOnDestroy() {
+        this.destroyed = true;
+        this.capture?.unsubscribe();
         this.unsubscribe?.unsubscribe();
     }
 
     queryUpdated(query: TokenizedSearchParserResult) {
         this.searchQuery = query;
-        console.log('ls-monitor search query', query);
+        if (!this.android) console.log('ls-monitor search query', query);
         const messages = this.messages;
         if (!messages) {
             return;
@@ -118,43 +184,9 @@ export class LsMonitorComponent implements OnDestroy {
         this.selectedRow = undefined;
         this.entriesMap = {};
         this.unsubscribe = messages.subscribe({
-            next: message => {
-                if (message.transport == 'TX') {
-                    switch (message.type) {
-                        case 'call': {
-                            if (!LsMonitorComponent.messageMatches(message, this.searchQuery)) {
-                                return;
-                            }
-                            const name = LsMonitorComponent.callName(message);
-                            const item = {
-                                name,
-                                sender: message.sender,
-                                destination: message.destination,
-                                payload: message.payload,
-                                information: LsMonitorComponent.messageInformation(message),
-                                messages: [{...message, information: LsMonitorComponent.messageInformation(message)}],
-                            };
-                            this.rows.push(item);
-                            this.entriesMap[LsMonitorComponent.messageKey(message)] = item;
-                            break;
-                        }
-                        case 'return':
-                        case 'callCancel':
-                            const entry = this.entriesMap[LsMonitorComponent.messageKey(message)];
-                            if (entry) {
-                                entry.messages.push({
-                                    ...message,
-                                    information: LsMonitorComponent.messageInformation(message)
-                                });
-                            }
-                            break;
-                        default:
-                            console.log('monitor', message.type, message.transport, message.sender, '=>', message.destination, message.methodCategory, message.method, message.payload, message);
-                            break;
-                    }
-                }
-            },
+            next: message => this.append(message),
             error: error => {
+                if (this.android) this.error = failureMessage(error);
                 if (error instanceof ExecutionError) {
                     console.error('monitor err', error, error.details);
                 } else {
@@ -162,6 +194,43 @@ export class LsMonitorComponent implements OnDestroy {
                 }
             },
         });
+    }
+
+    private append(message: MonitorMessage) {
+        if (message.transport == 'TX') {
+            switch (message.type) {
+                case 'call': {
+                    if (!LsMonitorComponent.messageMatches(message, this.searchQuery)) {
+                        return;
+                    }
+                    const name = LsMonitorComponent.callName(message);
+                    const item = {
+                        name,
+                        sender: message.sender,
+                        destination: message.destination,
+                        payload: message.payload,
+                        information: LsMonitorComponent.messageInformation(message),
+                        messages: [{...message, information: LsMonitorComponent.messageInformation(message)}],
+                    };
+                    this.rows.push(item);
+                    this.entriesMap[LsMonitorComponent.messageKey(message)] = item;
+                    break;
+                }
+                case 'return':
+                case 'callCancel':
+                    const entry = this.entriesMap[LsMonitorComponent.messageKey(message)];
+                    if (entry) {
+                        entry.messages.push({
+                            ...message,
+                            information: LsMonitorComponent.messageInformation(message)
+                        });
+                    }
+                    break;
+                default:
+                    if (!this.android) console.log('monitor', message.type, message.transport, message.sender, '=>', message.destination, message.methodCategory, message.method, message.payload, message);
+                    break;
+            }
+        }
     }
 
     private static callName(message: MonitorMessage): string {

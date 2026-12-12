@@ -1,11 +1,14 @@
 <form [formGroup]="formGroup">
   <div class="row g-1">
     <div class="col-12">
-      <label class="form-label" for="deviceAddress">Device Name</label>
+      <label class="form-label" for="deviceName">Device Name</label>
       <input type="text" class="form-control" id="deviceName" formControlName="name" autocomplete="off" required>
       @let nameErrors = formGroup.controls.name.errors;
       @if (nameErrors) {
-        @if (nameErrors['nameExists']) {
+        @if (android) {
+          <div class="invalid-feedback d-block">{{ nameErrors['nameExists'] ? 'Device name already in use.' :
+            nameErrors['listFailed'] ? 'Cannot check saved devices. Try again.' : 'Enter a device name.' }}</div>
+        } @else if (nameErrors['nameExists']) {
           <div class="invalid-feedback">
             Device with this name already exists
           </div>
@@ -16,6 +19,9 @@
       <label class="form-label" for="sshUsername">Username</label>
       <input type="text" class="form-control" id="sshUsername" formControlName="sshUsername"
              autocomplete="off" placeholder="username">
+      @if (android && formGroup.controls.sshUsername.errors) {
+        <div class="invalid-feedback d-block">Enter a valid SSH username in lowercase.</div>
+      }
     </div>
     <div class="col-12 col-md-8">
       <label class="form-label" for="deviceAddress">Address</label>
@@ -26,6 +32,9 @@
         <input type="number" class="form-control port" id="devicePort" formControlName="port" step="1" min="0"
                max="65535" maxlength="5" autocomplete="off" placeholder="port">
       </div>
+      @if (android && formGroup.controls.port.errors) {
+        <div class="invalid-feedback d-block">Enter a port from 1 to 65535.</div>
+      }
       @if (formGroup.controls.address.errors?.['deviceAddress']) {
         <div class="invalid-feedback d-block">
           Enter an IPv4 address or hostname without a scheme, path, or port.
@@ -47,7 +56,10 @@
       <div class="input-group auth-input" [formGroup]="formGroup.controls.sshAuth">
         @let authType = formGroup.controls.sshAuth.controls.type.getRawValue();
         @if (authType !== 'none') {
-          <input type="text" class="form-control" id="authValue" formControlName="value" [appSshAuthValue]="authType"
+          @if (android && authType === 'password') {
+            <label class="input-group-text" for="authValue">SSH password</label>
+          }
+          <input type="text" class="form-control" id="authValue" autocapitalize="off" autocorrect="off" spellcheck="false" formControlName="value" [appSshAuthValue]="authType"
                  autocomplete="off">
           @if (authType === 'localKey') {
             <button type="button" class="btn btn-outline-secondary" (click)="chooseSshPrivKey()"
@@ -62,10 +74,19 @@
         }
       </div>
 
+      @if (android && keyError) { <div role="alert" class="text-danger">{{ keyError }}</div> }
+      @if (android && existing && authType === 'devKey' && auth?.type === 'devKey') {
+        <label class="form-check mt-2">
+          <input type="checkbox" class="form-check-input" (change)="refreshKey = !refreshKey; formGroup.controls.sshAuth.updateValueAndValidity()">
+          Fetch a replacement key from the TV
+        </label>
+      }
       @let sshAuthErrors = formGroup.controls.sshAuth.errors;
       @if (sshAuthErrors) {
-        <div class="invalid-feedback">
-          @if (sshAuthErrors['UnsupportedKey']) {
+        <div class="invalid-feedback" [class.d-block]="android">
+          @if (android && sshAuthErrors['PasswordRequired']) { Enter a password.
+          } @else if (android && sshAuthErrors['PrivKeyRequired']) { Choose a private key.
+          } @else if (sshAuthErrors['UnsupportedKey']) {
             Unsupported private key.
           } @else if (sshAuthErrors['IO']) {
             Can't find private key
@@ -73,8 +94,8 @@
             This private key requires passphrase
           } @else if (sshAuthErrors['BadPassphrase']) {
             Wrong passphrase
-          } @else if (sshAuthErrors['PassphraseRequired']) {
-            Please input passphrase
+          } @else if (android) {
+            Check the selected authentication method.
           }
         </div>
       }

@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage, androidRead} from '../../android';
 import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators} from '@angular/forms';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
@@ -34,6 +35,11 @@ import {deviceAddressValidator} from "./device-address.validator";
 })
 export class DeviceEditorComponent implements OnInit {
 
+    readonly android = isAndroid();
+    @Input() existing?: import('../../types').Device;
+    keyError = '';
+    refreshKey = false;
+
     formGroup!: FormGroup<SetupInfoFormControls>;
 
     @Input()
@@ -63,16 +69,26 @@ export class DeviceEditorComponent implements OnInit {
 
     constructor(private modalService: NgbModal, private deviceManager: DeviceManagerService,
                 private localFiles: LocalFileService) {
-        this.appSshPubKey$ = fromPromise(this.deviceManager.getAppSshPubKey());
+        this.appSshPubKey$ = fromPromise(this.deviceManager.getAppSshPubKey().catch(error => {
+            if (!this.android) throw error;
+            this.keyError = failureMessage(error);
+            return '';
+        }));
     }
 
     ngOnInit(): void {
+        const defaultPassword = 'alpine';
+        const auth = this.auth ?? (this.android && !this.existing
+            ? {type: NewDeviceAuthentication.Password, value: defaultPassword}
+            : undefined);
         this.formGroup = new FormGroup<SetupInfoFormControls>({
             name: new FormControl<string>(this.name || '', {
                 nonNullable: true,
                 validators: [
                     Validators.required,
-                    Validators.pattern(/^[_a-zA-Z][a-zA-Z0-9#_-]*/),
+                    this.android
+                        ? (control) => control.value.trim() ? null : {required: true}
+                        : Validators.pattern(/^[_a-zA-Z][a-zA-Z0-9#_-]*/),
                 ],
                 asyncValidators: (control) => this.validateDeviceName(control.value)
             }),
@@ -87,7 +103,8 @@ export class DeviceEditorComponent implements OnInit {
                 nonNullable: false,
                 validators: [
                     Validators.required,
-                    Validators.min(0),
+                    Validators.min(this.android ? 1 : 0),
+                    ...(this.android ? [Validators.pattern(/^\d+$/)] : []),
                     Validators.max(65535)
                 ]
             }),
@@ -103,12 +120,14 @@ export class DeviceEditorComponent implements OnInit {
                 ]
             }),
             sshAuth: new FormGroup<SetupAuthInfoFormControls>({
-                type: new FormControl<NewDeviceAuthentication>(this.auth?.type ?? NewDeviceAuthentication.LocalKey, {
+                type: new FormControl<NewDeviceAuthentication>(auth?.type ?? NewDeviceAuthentication.LocalKey, {
                     nonNullable: true
                 }),
-                value: new FormControl<SetupAuthInfoUnion['value']>(this.auth?.value ?? null),
+                value: new FormControl<SetupAuthInfoUnion['value']>(auth?.value ?? null),
             }, {
-                asyncValidators: (c) => this.validateAuthInfo(c.value),
+                asyncValidators: (c) => this.android
+                    ? this.validateAuthInfo(c.getRawValue()).catch(() => ({IO: true}))
+                    : this.validateAuthInfo(c.value),
             }),
         });
         if (this.usernameDisabled) {
@@ -120,8 +139,15 @@ export class DeviceEditorComponent implements OnInit {
         if (this.authDisabled) {
             this.formGroup.controls.sshAuth.controls.type.disable();
         }
-        this.formGroup.controls.sshAuth.controls.type.valueChanges.subscribe(() => {
-            this.formGroup.controls.sshAuth.controls.value.reset(undefined);
+        const controls = this.formGroup.controls.sshAuth.controls;
+        let previousType = controls.type.value;
+        let password = defaultPassword;
+        controls.type.valueChanges.subscribe(type => {
+            if (this.android && previousType === NewDeviceAuthentication.Password) {
+                password = String(controls.value.value ?? '');
+            }
+            previousType = type;
+            controls.value.reset(this.android && type === NewDeviceAuthentication.Password ? password : undefined);
         });
     }
 
@@ -129,12 +155,17 @@ export class DeviceEditorComponent implements OnInit {
         navigator.clipboard.writeText(text).then(noop);
     }
 
+    async testConnection(): Promise<void> {
+        await androidRead(this.deviceManager.getDeviceInfo(await this.getNewDevice()));
+    }
+
     async submit(): Promise<NewDevice> {
         const newDevice = await this.getNewDevice();
+        if (this.android && this.existing) return newDevice;
         try {
-            console.log(newDevice);
-            const info = await this.deviceManager.getDeviceInfo(newDevice);
-            console.log(info);
+            if (!this.android) console.log(newDevice);
+            const info = await androidRead(this.deviceManager.getDeviceInfo(newDevice));
+            if (!this.android) console.log(info);
         } catch (e) {
             console.warn('Failed to get device info:', e);
             // Something wrong happened. Abort adding by default
@@ -149,7 +180,7 @@ export class DeviceEditorComponent implements OnInit {
         let retryCount = 0;
         while (true) {
             try {
-                return await this.deviceManager.novacomGetKey(address, passphrase);
+                return await androidRead(this.deviceManager.novacomGetKey(address, passphrase));
             } catch (e) {
                 if (BackendError.isCompatible(e) && (e.reason == 'BadPassphrase' || e.reason == 'PassphraseRequired')) {
                     await MessageDialogComponent.open(this.modalService, {
@@ -207,7 +238,7 @@ export class DeviceEditorComponent implements OnInit {
         const base: NewDeviceBase = {
             new: true,
             profile: 'ose',
-            name: value.name,
+            name: this.android ? value.name.trim() : value.name,
             description: value.description,
             port: value.port!,
             host: value.address,
@@ -223,6 +254,9 @@ export class DeviceEditorComponent implements OnInit {
                 };
             }
             case NewDeviceAuthentication.DevKey: {
+                if (this.reuseKey(value.sshAuth.value)) {
+                    return {...base, privateKey: this.existing!.privateKey!, passphrase: value.sshAuth.value};
+                }
                 return {
                     ...base,
                     privateKey: {
@@ -255,12 +289,21 @@ export class DeviceEditorComponent implements OnInit {
     }
 
     private validateDeviceName(name: string): Observable<null | ValidationErrors> {
+        if (this.android) name = name.trim();
         if (!name) {
             return of(null);
         }
-        return fromPromise(this.deviceManager.list()
-            .then(devices => devices.find(device => device.name === name && (!this.name || device.name !== this.name)))
-            .then(device => device ? {nameExists: true} : null));
+        return fromPromise(androidRead(this.deviceManager.list())
+            .then(devices => devices.find(device => device.name === name && (this.android ? device.name !== this.existing?.name : (!this.name || device.name !== this.name))))
+            .then(device => device ? {nameExists: true} : null).catch(error => {
+                if (!this.android) throw error;
+                return {listFailed: true};
+            }));
+    }
+
+    private reuseKey(passphrase?: string): boolean {
+        return this.android && !this.refreshKey && this.auth?.type === NewDeviceAuthentication.DevKey
+            && !!this.existing?.privateKey && passphrase === this.existing.passphrase;
     }
 
     private async validateAuthInfo(auth: SetupAuthInfoUnion): Promise<null | ValidationErrors> {
@@ -291,12 +334,22 @@ export class DeviceEditorComponent implements OnInit {
                     throw e;
                 });
             case NewDeviceAuthentication.DevKey:
-                return auth.value ? null : {PassphraseRequired: true};
+                return auth.value || this.reuseKey(auth.value) ? null : {PassphraseRequired: true};
 
         }
     }
 
     async chooseSshPrivKey(): Promise<void> {
+        this.keyError = '';
+        try {
+            await this.importKey();
+        } catch (error) {
+            if (!this.android) throw error;
+            this.keyError = failureMessage(error);
+        }
+    }
+
+    private async importKey(): Promise<void> {
         const sshDir = await this.deviceManager.getSshKeyDir();
         let file = await showOpenDialog({
             multiple: false,
@@ -326,9 +379,9 @@ export class DeviceEditorComponent implements OnInit {
         }
         if (os.type() == 'android') {
             const keyInfo = await this.deviceManager.verifyLocalPrivateKey(file, passphrase);
-            const newFile = await this.deviceManager.sshKeyPath(`id_file_${keyInfo.sha1.replaceAll(':', '').substring(0, 8)}`);
-            console.log(keyInfo, newFile);
-            await this.localFiles.copy(file, newFile).catch(e => console.error(e));
+            const newFile = await this.deviceManager.sshKeyPath(`id_file_${keyInfo.sha1.replaceAll(':', '')}`);
+            await this.localFiles.copy(file, newFile);
+            await this.deviceManager.verifyLocalPrivateKey(newFile, passphrase);
             file = newFile;
         }
         this.formGroup.controls.sshAuth.controls.value.setValue(new OpenSshLocalKeyValue(file, passphrase));

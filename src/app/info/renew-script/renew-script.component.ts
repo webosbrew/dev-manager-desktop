@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage} from '../../android';
 import {Component, Inject, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Device} from '../../types';
@@ -17,6 +18,7 @@ import Mustache from 'mustache';
 })
 export class RenewScriptComponent implements OnInit {
 
+    saveError = '';
     public renewScriptContent?: string;
 
     constructor(
@@ -27,10 +29,18 @@ export class RenewScriptComponent implements OnInit {
     ) {
     }
 
+    // The exported script puts this identifier inside single quotes and uses
+    // it as part of two filenames. Keep the actual device label untouched.
+    get scriptName(): string {
+        if (!isAndroid()) return this.device.name;
+        return this.device.name.replace(/[%'/\\\x00-\x1f:*?"<>|]/g,
+            char => '%' + char.charCodeAt(0).toString(16).padStart(2, '0'));
+    }
+
     ngOnInit(): void {
         this.deviceManager.readPrivKey(this.device).then(key => {
             this.renewScriptContent = Mustache.render(renewScriptTemplate, {
-                device: this.device,
+                device: {...this.device, name: this.scriptName},
                 keyContent: key.trim(),
             }, undefined, {
                 escape: (v) => v,
@@ -43,13 +53,16 @@ export class RenewScriptComponent implements OnInit {
     }
 
     saveScript(content: string): void {
+        this.saveError = '';
         showSaveDialog({
-            defaultPath: `renew-devmode-${this.device.name}.sh`
+            defaultPath: `renew-devmode-${this.scriptName}.sh`
         }).then(value => {
             if (!value) {
                 return;
             }
             return writeTextFile(value, content);
-        }).catch(noop);
+        }).catch(error => {
+            if (isAndroid()) this.saveError = failureMessage(error);
+        });
     }
 }

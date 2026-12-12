@@ -1,3 +1,4 @@
+import {isAndroid, failureMessage} from '../../../android';
 import {Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {DeviceConnectionMode} from "../mode-select/mode-select.component";
 import {Device, NewDeviceAuthentication} from "../../../types";
@@ -46,16 +47,26 @@ export class AddDeviceComponent implements OnInit {
         }
     }
 
+    saving = false;
+    error = '';
+
     get valid(): boolean {
-        return this.deviceEditor.valid;
+        return !this.saving && this.deviceEditor.valid;
     }
 
     async submit(): Promise<void> {
+        if (isAndroid() && this.saving) return;
+        this.saving = isAndroid();
+        this.error = '';
         const progress = ProgressDialogComponent.open(this.modals);
         try {
             const newDevice = await this.deviceEditor.submit();
             this.deviceAdded.emit(await this.deviceManager.addDevice(newDevice));
+        } catch (error) {
+            if (!isAndroid()) throw error;
+            this.error = failureMessage(error);
         } finally {
+            this.saving = false;
             progress.close();
         }
     }
