@@ -4,10 +4,10 @@
       >
       <div class="manager-toolbar navbar bg-panel border-bottom d-flex flex-row flex-nowrap px-2">
         <div class="btn-group">
-          <button class="btn btn-sm btn-outline-primary" (click)="navBack()" [disabled]="history?.canBack !== true">
+          <button class="btn btn-sm btn-outline-primary" aria-label="Previous folder" (click)="navBack()" [disabled]="history?.canBack !== true">
             <i class="bi bi-chevron-left"></i>
           </button>
-          <button class="btn btn-sm btn-outline-primary" (click)="navForward()" [disabled]="history?.canForward !== true">
+          <button class="btn btn-sm btn-outline-primary" aria-label="Next folder" (click)="navForward()" [disabled]="history?.canForward !== true">
             <i class="bi bi-chevron-right"></i>
           </button>
         </div>
@@ -57,16 +57,16 @@
           </nav>
         </div>
         <button class="btn btn-sm btn-danger ms-2" [disabled]="!history || !hasSelection"
-          (click)="remove()" ngbTooltip="Delete" container="body">
+          (click)="remove()" ngbTooltip="Delete" aria-label="Delete" container="body">
           <i class="bi bi-trash"></i>
         </button>
         <button class="btn btn-sm btn-primary ms-2" [disabled]="!history || !canDownload"
-          (click)="download()" ngbTooltip="Download" container="body">
+          (click)="download()" ngbTooltip="Download" aria-label="Download" container="body">
           <i class="bi bi-download"></i>
         </button>
         <div class="btn-group ms-2" ngbDropdown container="body" display="dynamic" role="group"
           aria-label="More options">
-          <button class="btn btn-sm btn-primary" [disabled]="!history" ngbDropdownToggle>
+          <button class="btn btn-sm btn-primary" [disabled]="!history" aria-label="Upload or create folder" ngbDropdownToggle>
             <i class="bi bi-plus-lg"></i>
           </button>
           <ul class="dropdown-menu" ngbDropdownMenu>

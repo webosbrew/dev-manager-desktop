@@ -1,3 +1,4 @@
+import {isAndroid} from './android';
 import {ErrorHandler, inject, NgModule, provideAppInitializer} from '@angular/core';
 import {FormsModule, ReactiveFormsModule} from '@angular/forms';
 import {BrowserModule} from '@angular/platform-browser';
@@ -79,6 +80,6 @@ import {ExternalLinkDirective} from "./shared/directives";
 export class AppModule {
     constructor(tooltipConfig: NgbTooltipConfig) {
         // Only show tooltips on hover, not on focus
-        tooltipConfig.triggers = 'hover';
+        tooltipConfig.triggers = isAndroid() ? 'manual' : 'hover';
     }
 }

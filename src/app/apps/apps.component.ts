@@ -24,6 +24,7 @@ import {DetailsComponent} from "./details/details.component";
 })
 export class AppsComponent implements OnInit, OnDestroy {
 
+    readonly android = isAndroid();
     packages$?: Observable<PackageInfo[] | null>;
     instPackages?: Record<string, RawPackageInfo>;
     device: Device | null = null;

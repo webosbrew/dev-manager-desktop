@@ -10,6 +10,7 @@
 - Tap to open a folder or save a file. Long-press or use the checkboxes to select multiple files.
 - Stop retrying downloads and deletions as soon as the operation succeeds.
 - Refresh installed app indicators when switching TVs and keep the install button accessible on narrow screens.
+- Keep file actions and the Save button visible above the navigation bar on small screens.
 - Save screenshots through the Android picker and report Homebrew Channel installation errors.
 - Use Ctrl, Esc, Tab and arrow keys above the Android keyboard in the terminal.
 - Stop and export ls-monitor captures as JSON Lines.
