@@ -205,7 +205,7 @@ jobs:
         if: startsWith(matrix.target, 'android')
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.1.2
+          ruby-version: '3.1'
           bundler-cache: 'true'
 
       - name: Save Signing Key (Android)
