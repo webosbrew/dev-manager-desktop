@@ -37,7 +37,7 @@
     "@angular/localize": "22.0.8",
     "@angular/platform-browser": "22.0.8",
     "@angular/platform-browser-dynamic": "22.0.8",
-    "@angular/router": "22.0.8",
+    "@angular/router": "22.2.1",
     "@ng-bootstrap/ng-bootstrap": "21.0.0",
     "@popperjs/core": "2.11.8",
     "@sentry/angular": "10.68.0",
