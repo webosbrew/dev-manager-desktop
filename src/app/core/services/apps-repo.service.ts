@@ -1,6 +1,6 @@
 import {fetch} from '@tauri-apps/plugin-http';
 import {Injectable} from '@angular/core';
-import {forkJoin, map, Observable, of, switchMap} from 'rxjs';
+import {concatMap, from, map, Observable, of, switchMap, toArray} from 'rxjs';
 import {eq as semverEq, gt as semverGt} from 'semver';
 import {keyBy} from "lodash-es";
 import {DeviceInfo} from "./device-manager.service";
@@ -107,8 +107,15 @@ export class AppsRepoService {
                 if (remainingPages.length === 0) {
                     return of(firstPage.packages);
                 }
-                return forkJoin(remainingPages.map(page => this.allApps$(page))).pipe(
-                    map(pages => [firstPage, ...pages].flatMap(page => page.packages))
+                // Fetch remaining pages one at a time (concatMap) rather
+                // than firing every page request at once: the number of
+                // pages is repository-controlled, and this app runs on
+                // TV-class hardware where a request burst is wasteful.
+                return from(remainingPages).pipe(
+                    concatMap(page => this.allApps$(page)),
+                    map(page => page.packages),
+                    toArray(),
+                    map(packagePages => [firstPage.packages, ...packagePages].flat())
                 );
             })
         );

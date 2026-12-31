@@ -101,7 +101,9 @@ export class ChannelComponent implements OnInit, OnDestroy {
     this.searchGeneration++;
     this.searchSubscription?.unsubscribe();
     this.searchSubscription = undefined;
-    this.allPackages = null;
+    // Keep already-loaded packages cached: clearing and retyping a
+    // search must not refetch every repository page again. Only an
+    // in-flight load is cancelled above; retrySearch() forces a reload.
     this.searchError = undefined;
     this.searchLoading = false;
   }

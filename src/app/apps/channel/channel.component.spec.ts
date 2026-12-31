@@ -159,4 +159,25 @@ describe('ChannelComponent repository loading', () => {
         expect(fixture.nativeElement.textContent).toContain('Clock');
         fixture.destroy();
     });
+
+    it('reuses already-loaded packages when searching again after clearing', () => {
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        requests[0].next(emptyPage());
+        fixture.detectChanges();
+
+        typeSearch(fixture, 'clock');
+        allAppsSearchRequests[0].next([makeItem('com.example.clock', 'Clock', 'Shows the time')]);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('1 app found');
+
+        fixture.nativeElement.querySelector('button[aria-label="Clear search"]').click();
+        fixture.detectChanges();
+
+        typeSearch(fixture, 'clock');
+        fixture.detectChanges();
+        expect(allAppsAcrossPages).toHaveBeenCalledTimes(1);
+        expect(fixture.nativeElement.textContent).toContain('1 app found');
+        fixture.destroy();
+    });
 });
