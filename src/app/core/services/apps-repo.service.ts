@@ -1,6 +1,6 @@
 import {fetch} from '@tauri-apps/plugin-http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {forkJoin, map, Observable, of, switchMap} from 'rxjs';
 import {eq as semverEq, gt as semverGt} from 'semver';
 import {keyBy} from "lodash-es";
 import {DeviceInfo} from "./device-manager.service";
@@ -92,6 +92,26 @@ export class AppsRepoService {
             validatePage(data);
             return new RepositoryPage(data, url);
         }));
+    }
+
+    /**
+     * Fetch every page of the repository and merge the apps into one list.
+     * Used by the search feature, which must look beyond the current page.
+     */
+    allAppsAcrossPages$(): Observable<RepositoryItem[]> {
+        return this.allApps$(1).pipe(
+            switchMap(firstPage => {
+                const remainingPages = Array.from(
+                    {length: Math.max(0, firstPage.paging.maxPage - 1)},
+                    (_, index) => index + 2);
+                if (remainingPages.length === 0) {
+                    return of(firstPage.packages);
+                }
+                return forkJoin(remainingPages.map(page => this.allApps$(page))).pipe(
+                    map(pages => [firstPage, ...pages].flatMap(page => page.packages))
+                );
+            })
+        );
     }
 }
 
