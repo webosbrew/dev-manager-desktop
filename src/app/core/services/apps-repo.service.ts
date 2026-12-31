@@ -12,6 +12,7 @@ const baseUrl = 'https://repo.webosbrew.org/api';
 const requestTimeoutMs = 30_000;
 
 export const DEFAULT_REPO_URL = 'https://repo.webosbrew.org';
+export const NONFREE_REPO_URL = 'https://repo.nonfree.webosbrew.org';
 
 /** One deadline covers both response headers and the complete JSON body. */
 async function requestJson(url: string): Promise<any> {
@@ -136,6 +137,20 @@ export class AppsRepoService {
                 );
             })
         );
+    }
+
+    /**
+     * Fetch every page from a specific source (alias for backwards compatibility)
+     */
+    allAppsAcrossPages$(): Observable<RepositoryItem[]> {
+        return this.allAppsFromSourceAcrossPages$(DEFAULT_REPO_URL);
+    }
+
+    /**
+     * Fetch all apps from a specific source
+     */
+    allAppsAcrossPagesFromSource$(sourceUrl: string): Observable<RepositoryItem[]> {
+        return this.allAppsFromSourceAcrossPages$(sourceUrl);
     }
 
     /**
@@ -266,6 +281,49 @@ export class PackageRequirements {
         }
         return result.length > 0 ? result : null;
     }
+
+    /**
+     * Extract all repository URLs from Homebrew Channel configuration
+     */
+    static getAllRepoUrls(config: { urls?: string[]; customSources?: string[] } | null | undefined, hbConf?: { blockUpdates?: boolean }): string[] {
+        const urls: string[] = [];
+
+        if (!config) {
+            urls.push(DEFAULT_REPO_URL);
+            return urls;
+        }
+
+        // Add default repo if not blocked
+        if (!(hbConf?.blockUpdates === true)) {
+            urls.push(DEFAULT_REPO_URL);
+        }
+
+        // Add custom sources
+        if (config.customSources?.length) {
+            urls.push(...config.customSources);
+        }
+
+        // Add nonfree repo if enabled
+        if (config.enableNonfree) {
+            urls.push(NONFREE_REPO_URL);
+        }
+
+        // Add any URLs from the urls array that aren't already included
+        if (config.urls?.length) {
+            for (const url of config.urls) {
+                if (!urls.includes(url) && url !== DEFAULT_REPO_URL && url !== NONFREE_REPO_URL) {
+                    urls.push(url);
+                }
+            }
+        }
+
+        // Always ensure default is included
+        if (!urls.includes(DEFAULT_REPO_URL)) {
+            urls.unshift(DEFAULT_REPO_URL);
+        }
+
+        return urls;
+    }
 }
 
 export interface Paging {
@@ -275,16 +333,7 @@ export interface Paging {
     itemsTotal: number;
 }
 
-export interface RepoSource {
-    /** Repository URL */
-    url: string;
-    /** Display name for the repository */
-    name?: string;
-    /** Whether this source is enabled/approved */
-    enabled?: boolean;
-    /** Whether this is the default source */
-    default?: boolean;
-}
+export { RepoSource } from "./repo-source.service";
 
 export class RepositoryPage {
     paging: Paging;

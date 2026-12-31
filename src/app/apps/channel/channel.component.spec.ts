@@ -1,4 +1,4 @@
-import {CommonModule, NgOptimizedImage} from '@angular/common';
+import {CommonModule, FormsModule, NgOptimizedImage} from '@angular/common';
 import {NgbPaginationModule} from '@ng-bootstrap/ng-bootstrap';
 import {ErrorCardComponent} from '../../shared/components/error-card/error-card.component';
 import {LoadingCardComponent} from '../../shared/components/loading-card/loading-card.component';
@@ -39,7 +39,7 @@ describe('ChannelComponent repository loading', () => {
         allAppsAcrossPages.mockClear();
         await TestBed.configureTestingModule({
             declarations: [HostComponent, ChannelComponent, ErrorCardComponent, LoadingCardComponent],
-            imports: [CommonModule, NgOptimizedImage, NgbPaginationModule],
+            imports: [CommonModule, FormsModule, NgOptimizedImage, NgbPaginationModule],
             providers: [{provide: AppsRepoService, useValue: {allApps$: allApps, allAppsAcrossPages$: allAppsAcrossPages}},
                 {provide: ErrorHandler, useValue: {handleError: vi.fn()}}],
             rethrowApplicationErrors: false,

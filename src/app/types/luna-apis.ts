@@ -20,3 +20,12 @@ export declare interface HomebrewChannelConfiguration extends LunaResponse {
     sshdEnabled: boolean,
     blockUpdates: boolean
 }
+
+export declare interface AppSource extends LunaResponse {
+    urls: string[];
+}
+
+export declare interface BrewConfig extends LunaResponse {
+    customSources: string[];
+    enableNonfree: boolean;
+}
