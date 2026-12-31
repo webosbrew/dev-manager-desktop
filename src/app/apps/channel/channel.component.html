@@ -1,30 +1,63 @@
-@let repoPage = repoPage$ | async;
-@if (repoError) {
-  <app-error-card title="Unable to load available apps" [error]="repoError" (retry)="loadPage(page)"/>
-} @else if (repoPage) {
-  <ul class="list-group list-group-flush">
-    @for (item of repoPage.packages; track item) {
-      <li class="list-group-item app-item d-flex flex-row align-items-center" (click)="parent.openDetails(item)"
-        >
-        @let manifest = item.manifest;
-        @if (manifest) {
-          <div class="app-desc flex-fill">
-            <img class="app-icon" [ngSrc]="item.iconUri" [alt]="item.title" width="48" height="48">
-            <div class="app-headline ms-3">
-              <div class="app-title">{{ item.title }}</div>
-              <div class="app-description">{{ manifest.appDescription }}</div>
-            </div>
-          </div>
-          <button class="btn btn-sm btn-primary ms-2 text-nowrap" aria-label="Details">Details</button>
-        }
-      </li>
+<div class="mb-3">
+  <div class="input-group">
+    <span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" type="text" placeholder="Search available apps..."
+           aria-label="Search available apps" [value]="searchQuery" (input)="onSearchInput($event)">
+    @if (searchQuery) {
+      <button class="btn btn-outline-secondary" type="button" aria-label="Clear search" (click)="clearSearch()">
+        <i class="bi bi-x-lg"></i>
+      </button>
     }
-  </ul>
-  <div class="mt-3">
-    <ngb-pagination class="d-flex justify-content-center" [collectionSize]="repoPage.paging.maxPage" [(page)]="page"
-      [pageSize]="1" aria-label="Default pagination" (pageChange)="loadPage($event)">
-    </ngb-pagination>
   </div>
+</div>
+
+<ng-template #appItem let-item>
+  @let manifest = item.manifest;
+  @if (manifest) {
+    <li class="list-group-item app-item d-flex flex-row align-items-center" (click)="parent.openDetails(item)">
+      <div class="app-desc flex-fill">
+        <img class="app-icon" [ngSrc]="item.iconUri" [alt]="item.title" width="48" height="48">
+        <div class="app-headline ms-3">
+          <div class="app-title">{{ item.title }}</div>
+          <div class="app-description">{{ manifest.appDescription }}</div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-primary ms-2 text-nowrap" aria-label="Details">Details</button>
+    </li>
+  }
+</ng-template>
+
+@if (searching) {
+  @if (searchLoading) {
+    <app-loading-card/>
+  } @else if (searchError) {
+    <app-error-card title="Unable to search available apps" [error]="searchError" (retry)="retrySearch()"/>
+  } @else if (filteredPackages.length > 0) {
+    <div class="text-muted small mb-2">{{ filteredPackages.length }} {{ filteredPackages.length === 1 ? 'app' : 'apps' }} found</div>
+    <ul class="list-group list-group-flush">
+      @for (item of filteredPackages; track item.id) {
+        <ng-container *ngTemplateOutlet="appItem; context: {$implicit: item}"></ng-container>
+      }
+    </ul>
+  } @else {
+    <div class="text-center text-muted py-4">No apps match "{{ searchQuery.trim() }}".</div>
+  }
 } @else {
-  <app-loading-card/>
+  @let repoPage = repoPage$ | async;
+  @if (repoError) {
+    <app-error-card title="Unable to load available apps" [error]="repoError" (retry)="loadPage(page)"/>
+  } @else if (repoPage) {
+    <ul class="list-group list-group-flush">
+      @for (item of repoPage.packages; track item) {
+        <ng-container *ngTemplateOutlet="appItem; context: {$implicit: item}"></ng-container>
+      }
+    </ul>
+    <div class="mt-3">
+      <ngb-pagination class="d-flex justify-content-center" [collectionSize]="repoPage.paging.maxPage" [(page)]="page"
+        [pageSize]="1" aria-label="Default pagination" (pageChange)="loadPage($event)">
+      </ngb-pagination>
+    </div>
+  } @else {
+    <app-loading-card/>
+  }
 }

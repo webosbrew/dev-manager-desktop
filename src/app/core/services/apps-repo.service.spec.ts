@@ -27,6 +27,26 @@ describe('AppsRepoService repository requests', () => {
         expect(result.packages[0].fullDescriptionUrl).toBe(new URL('./description.html', url).toString());
     });
 
+    it('fetches and merges every page for search', async () => {
+        const makePage = (pageNumber: number, maxPage: number, id: string) => ({
+            paging: {page: pageNumber, count: 1, maxPage, itemsTotal: maxPage},
+            packages: [{...item, id, title: `App ${id}`}],
+        });
+        mockBackend(mockHttp([
+            {url: `${base}/apps.json`, response: {body: makePage(1, 3, 'first')}},
+            {url: `${base}/apps/2.json`, response: {body: makePage(2, 3, 'second')}},
+            {url: `${base}/apps/3.json`, response: {body: makePage(3, 3, 'third')}},
+        ]));
+        const result = await firstValueFrom(service().allAppsAcrossPages$());
+        expect(result.map(app => app.id)).toEqual(['first', 'second', 'third']);
+    });
+
+    it('fetches only the first page when the repository has one page', async () => {
+        mockBackend(mockHttp([{url: `${base}/apps.json`, response: {body: page}}]));
+        const result = await firstValueFrom(service().allAppsAcrossPages$());
+        expect(result.map(app => app.id)).toEqual(['example.app']);
+    });
+
     it('accepts a valid empty page', async () => {
         respond({paging: {page: 1, count: 0, maxPage: 0, itemsTotal: 0}, packages: []});
         expect((await firstValueFrom(service().allApps$())).packages).toEqual([]);
