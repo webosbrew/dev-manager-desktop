@@ -1,4 +1,5 @@
 export declare interface Device {
+    id?: string;
     name: string;
     host: string;
     port: number;
