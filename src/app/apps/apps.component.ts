@@ -1,8 +1,8 @@
-import {Component, Injector, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Injector, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
-import {noop, Observable, Subscription} from 'rxjs';
+import {noop, Observable, Subscription, combineLatest} from 'rxjs';
 import {Device, PackageInfo, RawPackageInfo} from '../types';
-import {AppManagerService, DeviceManagerService, RepositoryItem} from '../core/services';
+import {AppManagerService, DeviceManagerService, RepositoryItem, RepoSourceService, RepoSource} from '../core/services';
 import {MessageDialogComponent} from '../shared/components/message-dialog/message-dialog.component';
 import {ProgressDialogComponent} from '../shared/components/progress-dialog/progress-dialog.component';
 import {keyBy} from 'lodash';
@@ -13,12 +13,13 @@ import {APP_ID_HBCHANNEL} from "../shared/constants";
 import {HbchannelRemoveComponent} from "./hbchannel-remove/hbchannel-remove.component";
 import {StatStorageInfoComponent} from "../shared/components/stat-storage-info/stat-storage-info.component";
 import {DetailsComponent} from "./details/details.component";
+import {DEFAULT_REPO_URL} from '../core/services/apps-repo.service';
 
 @Component({
     selector: 'app-apps',
     templateUrl: './apps.component.html',
     styleUrls: ['./apps.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false
 })
 export class AppsComponent implements OnInit, OnDestroy {
@@ -28,6 +29,9 @@ export class AppsComponent implements OnInit, OnDestroy {
     device: Device | null = null;
     devices$?: Observable<Device[]|null>;
     tabId: string = 'installed';
+    selectedSourceUrl: string = DEFAULT_REPO_URL;
+    repoSources: RepoSource[] = [];
+    loadingSources = false;
 
     @ViewChild('storageInfo') storageInfo?: StatStorageInfoComponent;
 
@@ -38,7 +42,7 @@ export class AppsComponent implements OnInit, OnDestroy {
         public deviceManager: DeviceManagerService,
         private modalService: NgbModal,
         private appManager: AppManagerService,
-    ) {
+        private repoSourceService: RepoSourceService) {
     }
 
     ngOnInit(): void {
@@ -47,6 +51,7 @@ export class AppsComponent implements OnInit, OnDestroy {
             this.device = device;
             if (device) {
                 this.loadPackages();
+                this.loadRepoSources(device);
             } else {
                 this.packages$ = undefined;
                 this.packagesSubscription?.unsubscribe();
@@ -74,6 +79,46 @@ export class AppsComponent implements OnInit, OnDestroy {
             }, error: noop
         });
         this.appManager.load(device).catch(noop);
+    }
+
+    async loadRepoSources(device: Device): Promise<void> {
+        this.loadingSources = true;
+        try {
+            this.repoSources = await this.repoSourceService.loadSources(device);
+        } catch (error) {
+            console.warn('Failed to load repo sources:', error);
+            this.repoSources = [{
+                type: 'default',
+                url: DEFAULT_REPO_URL,
+                name: 'Homebrew (default)',
+                enabled: true,
+                readonly: true
+            }];
+        } finally {
+            this.loadingSources = false;
+        }
+    }
+
+    /** Called when user selects a source from the repo-sources component */
+    onSourceSelected(url: string): void {
+        if (url !== this.selectedSourceUrl) {
+            this.selectedSourceUrl = url;
+            // Approve this source for the current device
+            if (this.device) {
+                this.repoSourceService.approveSource(this.device.id, url);
+            }
+        }
+    }
+
+    /** Called when user requests a refresh */
+    onRefreshRequested(): void {
+        // Reset selected source to default
+        this.selectedSourceUrl = DEFAULT_REPO_URL;
+    }
+
+    /** Returns the list of enabled repository URLs */
+    getRepoUrls(): string[] {
+        return this.repoSources.filter(s => s.enabled).map(s => s.url);
     }
 
     async openInstallChooser(): Promise<void> {
@@ -108,7 +153,7 @@ export class AppsComponent implements OnInit, OnDestroy {
         if (!this.device) return false;
         const confirm = MessageDialogComponent.open(this.modalService, {
             title: 'Uninstall App',
-            message: `Uninstall app \"${pkg.title}\"?`,
+            message: `Uninstall app "${pkg.title}"?`,
             positive: 'Uninstall',
             positiveStyle: 'danger',
             negative: 'Cancel',

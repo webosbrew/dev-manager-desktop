@@ -17,7 +17,15 @@
         <li ngbNavItem="channel">
           <a ngbNavLink>Available</a>
           <ng-template ngbNavContent>
-            <app-channel [installed]="instPackages"></app-channel>
+            <app-channel
+              [installed]="instPackages"
+              [device]="device"
+              [repoSources]="repoSources"
+              [selectedSourceUrl]="selectedSourceUrl"
+              [loadingSources]="loadingSources"
+              (sourceSelected)="onSourceSelected($event)"
+              (refreshRequested)="onRefreshRequested()">
+            </app-channel>
           </ng-template>
         </li>
       </ul>

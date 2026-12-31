@@ -9,6 +9,7 @@ import {NgbDropdownModule, NgbNavModule, NgbPaginationModule, NgbProgressbar} fr
 import {SharedModule} from "../shared/shared.module";
 import {HbchannelRemoveComponent} from './hbchannel-remove/hbchannel-remove.component';
 import {FormsModule} from "@angular/forms";
+import {RepoSourcesComponent} from "./channel/repo-sources/repo-sources.component";
 
 @NgModule({
     declarations: [
@@ -16,6 +17,7 @@ import {FormsModule} from "@angular/forms";
         InstalledComponent,
         ChannelComponent,
         HbchannelRemoveComponent,
+        RepoSourcesComponent,
     ],
     imports: [
         CommonModule,
