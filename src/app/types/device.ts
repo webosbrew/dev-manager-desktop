@@ -1,4 +1,5 @@
 export declare interface Device {
+    id?: string;
     name: string;
     host: string;
     port: number;
@@ -11,6 +12,10 @@ export declare interface Device {
     default?: boolean;
     indelible?: boolean;
     files?: string;
+    // webOS version information for app compatibility filtering
+    osVersion?: string; // webOS release version (e.g., "5.0.0")
+    modelName?: string; // Device model name
+    firmwareVersion?: string; // Device firmware version
 }
 
 export enum NewDeviceAuthentication {

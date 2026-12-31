@@ -1,0 +1,50 @@
+<div class="repo-sources" *ngIf="!loading">
+  <div class="sources-header d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0">Repository Sources</h5>
+    <button class="btn btn-outline-primary btn-sm" (click)="onRefresh()" [disabled]="loading">
+      <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+    </button>
+  </div>
+
+  <div class="sources-list">
+    @for (source of sources; track source.url) {
+      <div class="source-item card mb-2" [class.selected]="isSelected(source.url)">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div class="source-info">
+            <div class="source-name fw-medium">{{ source.name }}</div>
+            @if (source.type === 'custom') {
+              <div class="source-url text-muted small">{{ source.url }}</div>
+            }
+            @if (isSelected(source.url)) {
+              <span class="badge bg-primary ms-2">Active</span>
+            }
+          </div>
+          <div class="source-actions">
+            <button class="btn btn-sm btn-outline-secondary me-2"
+                    (click)="onSelectSource(source)"
+                    [disabled]="isSelected(source.url)">
+              <i class="bi" [ngClass]="isSelected(source.url) ? 'bi-check-circle' : 'bi-play me-1'"></i>
+              {{ isSelected(source.url) ? 'Active' : 'Use' }}
+            </button>
+            <span class="badge" [class.bg-primary]="source.enabled" [class.bg-secondary]="!source.enabled">
+              {{ source.enabled ? 'Enabled' : 'Disabled' }}
+            </span>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (sources.length === 0) {
+    <div class="text-center py-4 text-muted">
+      No repository sources available
+    </div>
+  }
+</div>
+
+<div class="repo-sources-loading" *ngIf="loading">
+  <div class="text-center py-4">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div class="text-muted">Loading sources...</div>
+  </div>
+</div>

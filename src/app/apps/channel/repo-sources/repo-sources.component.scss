@@ -1,0 +1,43 @@
+:host {
+    display: block;
+    height: 100%;
+    overflow: auto;
+}
+
+.sources-header {
+    padding: 0.5rem;
+}
+
+.source-item.card {
+    cursor: pointer;
+    transition: box-shadow 0.15s ease-in-out;
+}
+
+.source-item.card:hover {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+.source-item.card.selected {
+    border-left: 4px solid var(--bs-primary);
+}
+
+.source-name {
+    line-height: 1.2;
+}
+
+.source-url {
+    font-family: monospace;
+    font-size: 0.85em;
+}
+
+.source-count {
+    margin-top: 0.25rem;
+}
+
+.card-body {
+    padding: 1rem;
+}
+
+.btn-sm {
+    min-width: 70px;
+}

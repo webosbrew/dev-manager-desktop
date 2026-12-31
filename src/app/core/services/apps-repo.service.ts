@@ -1,6 +1,6 @@
 import {fetch} from '@tauri-apps/plugin-http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {forkJoin, map, Observable, of, switchMap} from 'rxjs';
 import {eq as semverEq, gt as semverGt} from 'semver';
 import {keyBy} from "lodash-es";
 import {DeviceInfo} from "./device-manager.service";
@@ -10,6 +10,9 @@ import {fromPromise} from "rxjs/internal/observable/innerFrom";
 
 const baseUrl = 'https://repo.webosbrew.org/api';
 const requestTimeoutMs = 30_000;
+
+export const DEFAULT_REPO_URL = 'https://repo.webosbrew.org';
+export const NONFREE_REPO_URL = 'https://repo.nonfree.webosbrew.org';
 
 /** One deadline covers both response headers and the complete JSON body. */
 async function requestJson(url: string): Promise<any> {
@@ -92,6 +95,86 @@ export class AppsRepoService {
             validatePage(data);
             return new RepositoryPage(data, url);
         }));
+    }
+
+    /**
+     * Fetch apps from a specific repository URL with version filtering
+     */
+    allAppsFromSource$(sourceUrl: string, page = 0): Observable<RepositoryPage> {
+        const url = `${sourceUrl}/apps${page > 0 ? `/${page}.json` : '.json'}`;
+        return fromPromise(
+            requestJson(url)
+                .then(data => {
+                    validatePage(data);
+                    return new RepositoryPage(data, url);
+                })
+                .catch(error => {
+                    if (error.message.includes('404')) {
+                        return new RepositoryPage({
+                            paging: {page: 1, count: 0, maxPage: 1, itemsTotal: 0},
+                            packages: [],
+                        }, url);
+                    }
+                    throw error;
+                })
+        );
+    }
+
+    /**
+     * Fetch every page from a specific source
+     */
+    allAppsFromSourceAcrossPages$(sourceUrl: string): Observable<RepositoryItem[]> {
+        return this.allAppsFromSource$(sourceUrl, 1).pipe(
+            switchMap(firstPage => {
+                const remainingPages = Array.from(
+                    {length: Math.max(0, firstPage.paging.maxPage - 1)},
+                    (_, index) => index + 2);
+                if (remainingPages.length === 0) {
+                    return of(firstPage.packages);
+                }
+                return forkJoin(remainingPages.map(page => this.allAppsFromSource$(sourceUrl, page))).pipe(
+                    map(pages => [firstPage, ...pages].flatMap(page => page.packages))
+                );
+            })
+        );
+    }
+
+    /**
+     * Fetch every page from a specific source (alias for backwards compatibility)
+     */
+    allAppsAcrossPages$(): Observable<RepositoryItem[]> {
+        return this.allAppsFromSourceAcrossPages$(DEFAULT_REPO_URL);
+    }
+
+    /**
+     * Fetch all apps from a specific source
+     */
+    allAppsAcrossPagesFromSource$(sourceUrl: string): Observable<RepositoryItem[]> {
+        return this.allAppsFromSourceAcrossPages$(sourceUrl);
+    }
+
+    /**
+     * Fetch all apps from multiple sources and combine them
+     */
+    allAppsFromMultipleSources$(sourceUrls: string[]): Observable<RepositoryItem[]> {
+        if (!sourceUrls || sourceUrls.length === 0) {
+            return of([]);
+        }
+        if (sourceUrls.length === 1) {
+            return this.allAppsFromSourceAcrossPages$(sourceUrls[0]);
+        }
+        return forkJoin(sourceUrls.map(url => this.allAppsFromSourceAcrossPages$(url))).pipe(
+            map(pages => {
+                const allApps = pages.flatMap(p => p);
+                // Deduplicate by id, keeping the first occurrence
+                const seen = new Set<string>();
+                return allApps.filter(app => {
+                    if (seen.has(app.id)) return false;
+                    seen.add(app.id);
+                    return true;
+                });
+            })
+        );
     }
 }
 
@@ -198,6 +281,49 @@ export class PackageRequirements {
         }
         return result.length > 0 ? result : null;
     }
+
+    /**
+     * Extract all repository URLs from Homebrew Channel configuration
+     */
+    static getAllRepoUrls(config: { urls?: string[]; customSources?: string[] } | null | undefined, hbConf?: { blockUpdates?: boolean }): string[] {
+        const urls: string[] = [];
+
+        if (!config) {
+            urls.push(DEFAULT_REPO_URL);
+            return urls;
+        }
+
+        // Add default repo if not blocked
+        if (!(hbConf?.blockUpdates === true)) {
+            urls.push(DEFAULT_REPO_URL);
+        }
+
+        // Add custom sources
+        if (config.customSources?.length) {
+            urls.push(...config.customSources);
+        }
+
+        // Add nonfree repo if enabled
+        if (config.enableNonfree) {
+            urls.push(NONFREE_REPO_URL);
+        }
+
+        // Add any URLs from the urls array that aren't already included
+        if (config.urls?.length) {
+            for (const url of config.urls) {
+                if (!urls.includes(url) && url !== DEFAULT_REPO_URL && url !== NONFREE_REPO_URL) {
+                    urls.push(url);
+                }
+            }
+        }
+
+        // Always ensure default is included
+        if (!urls.includes(DEFAULT_REPO_URL)) {
+            urls.unshift(DEFAULT_REPO_URL);
+        }
+
+        return urls;
+    }
 }
 
 export interface Paging {
@@ -206,6 +332,8 @@ export interface Paging {
     maxPage: number;
     itemsTotal: number;
 }
+
+export { RepoSource } from "./repo-source.service";
 
 export class RepositoryPage {
     paging: Paging;
