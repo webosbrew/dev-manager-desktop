@@ -10,7 +10,7 @@ your system
 
 | Operating System                  | x86_64                                      | arm64                                         | x86                                       |
 |-----------------------------------|---------------------------------------------|-----------------------------------------------|-------------------------------------------|
-| Windows 10+                       | webOS.Dev.Manager_[VERSION]_x64_en-US.msi   | Not available                                 | webOS.Dev.Manager_[VERSION]_x86_en-US.msi |
+| Windows 10+                       | webOS.Dev.Manager_[VERSION]_x64_en-US.msi   | webOS.Dev.Manager_[VERSION]_arm64_en-US.msi   | webOS.Dev.Manager_[VERSION]_x86_en-US.msi |
 | Windows 7/8/8.1 (Dropped support) | webOS.Dev.Manager_1.13.3_x64_en-US.msi      | Not available                                 | webOS.Dev.Manager_1.13.3_x86_en-US.msi    |
 | macOS                             | webOS.Dev.Manager_[VERSION]_universal.dmg   | webOS.Dev.Manager_[VERSION]_universal.dmg     | Not available                             |
 | Linux (Debian/Ubuntu)             | webos-dev-manager_[VERSION]_amd64.deb       | webos-dev-manager_[VERSION]_arm64.deb         | Not available                             |
