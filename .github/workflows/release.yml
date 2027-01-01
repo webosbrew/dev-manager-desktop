@@ -64,6 +64,8 @@ jobs:
         include:
           - target: windows
             os: windows-latest
+          - target: windows-arm64
+            os: windows-11-arm
           - target: linux-x86_64
             os: ubuntu-24.04
           - target: linux-arm64
@@ -74,6 +76,7 @@ jobs:
             os: ubuntu-latest
 
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.target == 'windows-arm64' }}
 
     needs: sentry-create-release
 
@@ -148,11 +151,15 @@ jobs:
         run: npm ci
 
       - name: Build the app (Windows)
-        if: startsWith(matrix.target, 'windows')
+        if: matrix.target == 'windows'
         run: |
           rustup target add i686-pc-windows-msvc
           npm run build -- --features=vendored-openssl --target x86_64-pc-windows-msvc ${{ env.TAURI_BUILD_FLAGS }}
           npm run build -- --features=vendored-openssl --target i686-pc-windows-msvc ${{ env.TAURI_BUILD_FLAGS }}
+
+      - name: Build the app (Windows Arm64)
+        if: matrix.target == 'windows-arm64'
+        run: npm run build -- --features=vendored-openssl --target aarch64-pc-windows-msvc ${{ env.TAURI_BUILD_FLAGS }}
 
       - name: Configure AppImage updates
         if: startsWith(matrix.target, 'linux')
